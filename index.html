@@ -658,7 +658,7 @@ async function createOrder(){
     const newOrderId = await rpc('create_order',{p_pickup:pickup,p_dropoff:dropoff,p_plat:pos.pickup[0],p_plng:pos.pickup[1],
       p_dlat:pos.dropoff[0],p_dlng:pos.dropoff[1],p_vehicle:$('vehicleType').value, p_cargo: cargo,
       p_weight: weight, p_desc: desc, p_pay:'cash', p_price: finalPrice});
-    try { const tt = $('tripType') ? $('tripType').value : 'special'; if (newOrderId) await db.from('orders').update({trip_type: tt}).eq('id', newOrderId); } catch(e) {}
+    try { const tt = $('tripType') ? $('tripType').value : 'special'; if (newOrderId) await rpc('set_order_trip_type',{p_order_id:newOrderId,p_trip_type:tt}); } catch(e) {}
     alert('تم إرسال الطلب!');
     $('pickup').value='';$('dropoff').value='';$('weight').value='';$('cargoDesc').value='';$('customPrice').value='';
     initClientMap();updateEstimate(); refreshMe();renderClientOrders();
