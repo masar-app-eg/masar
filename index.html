@@ -478,12 +478,16 @@ function listenAdminNotifications() {
       .subscribe();
 }
 
-function startTrackingLocation() {
+function sendLocationOnce() { if (!("geolocation" in navigator)) return; navigator.geolocation.getCurrentPosition(p => { lastLocationUpdate = Date.now(); updateDriverLocationInDB(p.coords.latitude, p.coords.longitude); }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }); }
+let wakeLock = null, locListenersBound = false;
+async function keepScreenAwake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} }
+function bindLocationResend() { if (locListenersBound) return; locListenersBound = true; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { sendLocationOnce(); keepScreenAwake(); } }); window.addEventListener("online", sendLocationOnce); window.addEventListener("focus", sendLocationOnce); }
+function startTrackingLocation() { sendLocationOnce(); keepScreenAwake(); bindLocationResend();
   if ("geolocation" in navigator) {
     watchId = navigator.geolocation.watchPosition(
       (position) => {
         const now = Date.now();
-        if (now - lastLocationUpdate > 15000) { 
+        if (now - lastLocationUpdate > 10000) { 
           const lat = position.coords.latitude;
           const lng = position.coords.longitude;
           updateDriverLocationInDB(lat, lng);
@@ -690,6 +694,7 @@ async function renderClientOrders(){
         <div class="mt-3 border-t pt-2">
           <p id="client-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
           <div id="client-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+          <div id="client-loc-note-${o.id}" class="text-[11px] text-slate-500 mt-1"></div>
         </div>`;
     }
 
@@ -714,6 +719,13 @@ async function renderClientOrders(){
   setTimeout(() => {
     list.filter(o => o.status==='accepted'||o.status==='picked_up').forEach(o => {
         drawRouteMap(`client-map-${o.id}`, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng, o.driver_lat, o.driver_lng);
+        const locNote = document.getElementById("client-loc-note-" + o.id);
+        if (locNote) {
+          const onTheWay = (o.status === "accepted" || o.status === "picked_up");
+          if (onTheWay && o.driver_lat && o.driver_lng) { locNote.innerText = "موقع السائق ظاهر على الخريطة وبيتحدث كل شوية."; }
+          else if (onTheWay) { locNote.innerText = "موقع السائق مش متاح دلوقتي، هيظهر على الخريطة أول ما يفتح التطبيق ويسمح بالموقع."; }
+          else { locNote.innerText = ""; }
+        }
     });
   }, 100);
 }
