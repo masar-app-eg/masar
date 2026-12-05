@@ -149,6 +149,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
       <option value="medium">🚚 نقل متوسط</option>
       <option value="heavy">🚛 نقل ثقيل</option>
     </select>
+    <select id="tripType" class="inp font-bold">
+      <option value="special">🚚 عربية مخصوصة للمشوار</option>
+      <option value="return">♻️ عربية راجعة في نفس الطريق (أرخص ومواعيد مرنة)</option>
+    </select>
     <div class="bg-yellow-50 p-2 rounded-lg mb-2 border border-yellow-200">
       <label class="text-xs font-bold text-gray-700 block mb-1">السعر اللي إنت عايزه (اختياري):</label>
       <input type="number" id="customPrice" placeholder="سيبها فاضية للسعر التلقائي" class="inp !mb-0 text-green-700 font-bold">
@@ -227,6 +231,7 @@ async function rpc(fn,args){const{data,error}=await db.rpc(fn,args||{});if(error
 const TILE='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const truckIcon=L.divIcon({className:'truck',html:'🚚',iconSize:[30,30],iconAnchor:[15,15]});
 const STATUS={pending:'انتظار',accepted:'تم القبول',picked_up:'جاري النقل',delivered:'تم التسليم',cancelled:'ملغي'};
+function tripTypeBadge(o){ if(!o || !o.trip_type) return ''; return o.trip_type==='return' ? '<span class="text-xs font-bold text-green-700">♻️ عربية راجعة في نفس الطريق</span>' : '<span class="text-xs font-bold text-blue-700">🚚 عربية مخصوصة</span>'; }
 
 let me=null,authMode='login',pollTimer=null,sound=false,knownPending=[];
 let live={},known={},mainChannel=null,debounce=null;
@@ -650,9 +655,10 @@ async function createOrder(){
   
   const btn=$('orderBtn');btn.disabled=true;
   try{
-    await rpc('create_order',{p_pickup:pickup,p_dropoff:dropoff,p_plat:pos.pickup[0],p_plng:pos.pickup[1],
+    const newOrderId = await rpc('create_order',{p_pickup:pickup,p_dropoff:dropoff,p_plat:pos.pickup[0],p_plng:pos.pickup[1],
       p_dlat:pos.dropoff[0],p_dlng:pos.dropoff[1],p_vehicle:$('vehicleType').value, p_cargo: cargo,
       p_weight: weight, p_desc: desc, p_pay:'cash', p_price: finalPrice});
+    try { const tt = $('tripType') ? $('tripType').value : 'special'; if (newOrderId) await db.from('orders').update({trip_type: tt}).eq('id', newOrderId); } catch(e) {}
     alert('تم إرسال الطلب!');
     $('pickup').value='';$('dropoff').value='';$('weight').value='';$('cargoDesc').value='';$('customPrice').value='';
     initClientMap();updateEstimate(); refreshMe();renderClientOrders();
@@ -680,7 +686,7 @@ async function renderClientOrders(){
     const otp=otps[o.id]?`<div class="mt-2 bg-red-50 border border-red-200 p-2 rounded-lg text-center"><p class="text-sm text-gray-600">كود التسليم:</p><p class="text-xl font-black text-red-600 tracking-widest">${esc(otps[o.id])}</p></div>`:'';
     const cancel=(o.status==='pending'||o.status==='accepted')?`<button onclick="cancelOrder('${esc(o.id)}')" class="mt-2 w-full border border-red-300 text-red-600 py-1 rounded-lg text-sm">إلغاء الطلب</button>`:'';
     
-    let details = ''; if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم بوابات: ${money(o.toll_fees)}</p>`;
+    let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم بوابات: ${money(o.toll_fees)}</p>`;
     let total = o.price + (o.toll_fees || 0);
 
     let negotiationBox = '';
@@ -755,7 +761,7 @@ async function renderDriverOrders(){
       else if(o.status==='picked_up') actionBtn=`<button onclick="deliverOrder('${o.id}')" class="mt-2 w-full bg-green-500 text-white py-2 rounded text-sm font-bold shadow mb-2">✅ تسليم الشحنة</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
       else if(o.status==='delivered') actionBtn=`<button onclick="showReceipt('${o.id}')" class="mt-2 w-full bg-gray-800 text-white text-xs py-2 rounded">📄 إيصال التسليم</button>`;
       
-      let details = ''; if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم: ${money(o.toll_fees)}</p>`;
+      let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم: ${money(o.toll_fees)}</p>`;
       
       let mapBox = '';
       if(o.status==='accepted'||o.status==='picked_up') {
@@ -791,7 +797,7 @@ async function renderDriverOrders(){
 
   if($('driverPendingOrders')){
     $('driverPendingOrders').innerHTML=(pend||[]).map(o=>{
-      let details = ''; if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`;
+      let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`;
       
       let offerBtn = '';
       if (o.negotiation_status === 'offered') {
@@ -912,6 +918,7 @@ async function loadAdminData(){
             <span>${money(Number(o.price) + Number(o.toll_fees || 0))}</span>
           </div>
           <p class="text-gray-600 mb-1">📍 من: ${esc(o.pickup_address)} <br>🏁 إلى: ${esc(o.dropoff_address)}</p>
+          ${tripTypeBadge(o)}
           <div class="bg-gray-100 p-2 rounded text-xs mt-1">
             <p><strong>العميل:</strong> ${esc(clientName)} ${clientPhone ? '('+esc(clientPhone)+')' : ''} ${clientWA}</p>
             <p><strong>السائق:</strong> ${esc(driverName)} ${driverPhone ? '('+esc(driverPhone)+')' : '<span class="text-red-500 font-bold">(رقم غير متوفر)</span>'} ${driverWA}</p>
