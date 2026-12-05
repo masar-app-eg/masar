@@ -929,12 +929,19 @@ async function loadAdminData(){
         <p class="font-bold text-sm">شحنة ${esc(o.cargo_type)} - ${esc(o.pickup_address)}</p>
         <p id="admin-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
         <div id="admin-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+        <p id="admin-loc-${o.id}" class="text-xs text-slate-600 mt-1 text-center"></p>
       </div>
     `).join('') || '<p class="text-sm text-gray-500">لا توجد شحنات نشطة حالياً</p>';
     
     setTimeout(() => {
       displayOrders.forEach(o => {
         drawRouteMap(`admin-map-${o.id}`, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng, o.driver_lat, o.driver_lng);
+        const locEl = document.getElementById("admin-loc-" + o.id);
+        if (locEl) {
+          const dName = (o.driver && o.driver.full_name) ? o.driver.full_name : "غير محدد";
+          const hasLoc = !!(o.driver_lat && o.driver_lng);
+          locEl.innerText = "السائق: " + dName + " • " + (hasLoc ? "الموقع ظاهر على الخريطة" : "الموقع مش متاح");
+        }
       });
     }, 100);
   }
