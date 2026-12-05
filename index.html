@@ -670,7 +670,7 @@ async function acceptOffer(id){ if(!confirm('هل توافق على سعر ال�
 async function renderClientOrders(){
   clearAllMaps(); 
 
-  const{data:orders}=await db.from('orders').select('*, driver:profiles!orders_driver_id_fkey(phone)').eq('client_id',me.id).order('created_at',{ascending:false});
+  const{data:orders}=await db.from('orders').select('*, driver:profiles!orders_driver_id_fkey(phone)').eq('client_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
   const{data:secrets}=await db.from('order_secrets').select('order_id,otp_code');
   const otps={};(secrets||[]).forEach(s=>otps[s.order_id]=s.otp_code);
   
@@ -747,7 +747,7 @@ async function makeOffer(id) {
 async function renderDriverOrders(){
   clearAllMaps(); 
 
-  const{data:myOrders}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(phone)').eq('driver_id',me.id).order('created_at',{ascending:false});
+  const{data:myOrders}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(phone)').eq('driver_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
   const{data:pend}=await db.from('orders').select('*').eq('status','pending').is('driver_id',null);
   const allOrders=myOrders||[];
   
