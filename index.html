@@ -507,10 +507,7 @@ function startTrackingLocation() { sendLocationOnce(); keepScreenAwake(); bindLo
 
 async function updateDriverLocationInDB(lat, lng) {
   if(!me || me.role !== 'driver') return;
-  await db.from('orders')
-    .update({ driver_lat: lat, driver_lng: lng })
-    .eq('driver_id', me.id)
-    .in('status', ['accepted', 'picked_up']);
+  try { await rpc('set_driver_location', { p_lat: lat, p_lng: lng }); } catch(e) {}
 }
 
 function stopTrackingLocation() {
