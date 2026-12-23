@@ -151,7 +151,18 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
   </div>
 
   <input type="password" id="password" placeholder="اكتب الباسورد" class="inp text-right" dir="rtl" required>
-  
+  <div id="forgotPwWrap" class="text-left -mt-2 mb-3">
+    <button type="button" onclick="forgotPassword()" id="forgotPwBtn" class="text-sm text-blue-600 font-bold underline">نسيت كلمة المرور؟</button>
+  </div>
+
+  <div id="recoveryPanel" class="hide bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-4">
+    <h3 class="font-black mb-1">تعيين كلمة مرور جديدة</h3>
+    <p class="text-xs text-gray-600 mb-3">اكتب كلمة المرور الجديدة مرتين، وبعد الحفظ ادخل بيها عادي.</p>
+    <input type="password" id="recoveryPassword" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" class="inp text-right" dir="rtl" autocomplete="new-password">
+    <input type="password" id="recoveryPasswordConfirm" placeholder="كرر كلمة المرور الجديدة" class="inp text-right" dir="rtl" autocomplete="new-password">
+    <button type="button" onclick="saveRecoveredPassword()" id="recoverySaveBtn" class="w-full bg-yellow-500 font-black p-3 rounded-lg">حفظ كلمة المرور الجديدة</button>
+  </div>
+
   <div id="regFields" class="hide">
     <select id="role" class="inp" onchange="$('driverFields').classList.toggle('hide',this.value!=='driver')">
       <option value="client">عميل (أطلب شحنة)</option>
@@ -166,7 +177,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
   </div>
   
   <button onclick="handleAuth()" id="authBtn" class="w-full bg-yellow-500 font-bold p-3 rounded-lg">دخول</button>
-  <div class="text-center mt-4">
+  <div id="adminToggleWrap" class="text-center mt-4 hide">
     <button onclick="toggleAdminLogin()" id="adminToggleBtn" class="text-xs text-gray-400 underline">دخول الإدارة (لصاحب التطبيق)</button>
   </div>
 </div>
@@ -296,6 +307,12 @@ function tripTypeBadge(o){ if(!o || !o.trip_type) return ''; return o.trip_type=
 let me=null,authMode='login',pollTimer=null,sound=false,knownPending=[];
 let live={},known={},mainChannel=null,debounce=null;
 let isAdminLogin = false;
+// دخول الإدارة مخفي عن المستخدمين العاديين؛ يظهر فقط برابط خاص ?admin=1 أو #admin
+const adminEntryAllowed = new URLSearchParams(window.location.search).get('admin') === '1'
+  || window.location.hash === '#admin'
+  || window.location.hash.startsWith('#admin&')
+  || window.location.hash.startsWith('#admin?');
+let isPasswordRecovery = /(?:^|[#&?])type=recovery(?:&|$)/.test(window.location.hash + window.location.search);
 let watchId = null; 
 let lastLocationUpdate = 0; 
 let currentAdminFilter = 'all'; 
@@ -359,6 +376,7 @@ function showLoader() { document.getElementById('loader').classList.remove('hide
 function hideLoader() { document.getElementById('loader').classList.add('hide'); }
 
 function toggleAdminLogin() {
+  if (!adminEntryAllowed) { isAdminLogin = false; return; }
   isAdminLogin = !isAdminLogin;
   if (isAdminLogin) {
     $('adminEmailField').classList.remove('hide');
@@ -375,6 +393,7 @@ function toggleAdminLogin() {
 function setAuthMode(m){
   authMode=m;
   $('regFields').classList.toggle('hide',m!=='register');
+  $('forgotPwWrap').classList.toggle('hide',m!=='login' || isPasswordRecovery);
   $('authBtn').innerText=m==='login'?'دخول':'إنشاء حساب';
   $('tabLogin').className='flex-1 py-2 rounded-lg font-bold '+(m==='login'?'bg-white shadow':'');
   $('tabReg').className='flex-1 py-2 rounded-lg font-bold '+(m==='register'?'bg-white shadow':'');
@@ -434,6 +453,77 @@ function guestWhatsAppQuote(){
     estimate
   ].filter(Boolean);
   window.open('https://wa.me/201008781263?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+async function forgotPassword(){
+  if(!isAdminLogin){
+    // حسابات العملاء والسواقين بتتسجل برقم الموبايل من غير إيميل حقيقي،
+    // فاسترجاع الباسورد بالإيميل مش هيوصلهم؛ الإدارة تعيد تعيينه يدويًا.
+    if(confirm('حسابك متسجل برقم الموبايل ومفيش إيميل مرتبط بيه، فمش هنقدر نبعتلك لينك استرجاع. تحب تتواصل مع الإدارة واتساب عشان تعيد تعيين الباسورد؟')){
+      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('مرحباً، نسيت كلمة مرور حسابي في تطبيق مسار وعايز أعيد تعيينها.'), '_blank');
+    }
+    return;
+  }
+  const email = $('adminEmail').value.trim();
+  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    alert('اكتب إيميل الإدارة الأول، وبعدين اضغط «نسيت كلمة المرور؟»');
+    $('adminEmail').focus();
+    return;
+  }
+  const btn = $('forgotPwBtn');
+  btn.disabled = true;
+  showLoader();
+  try{
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      // ?admin=1 عشان بعد تعيين الباسورد الجديد يفضل وضع دخول الإدارة ظاهرًا لصاحب التطبيق
+      redirectTo: window.location.origin + window.location.pathname + '?admin=1'
+    });
+    if(error) throw error;
+    alert('لو الإيميل ده مسجل عندنا، هيوصلك لينك استرجاع كلمة المرور على الإيميل. افتح اللينك واكتب باسورد جديد.');
+  }catch(e){
+    alert('تعذر إرسال لينك الاسترجاع دلوقتي. حاول تاني بعد شوية.');
+  }finally{
+    hideLoader();
+    btn.disabled = false;
+  }
+}
+
+function showRecoveryPanel(){
+  isPasswordRecovery = true;
+  showScreen('authScreen');
+  $('recoveryPanel').classList.remove('hide');
+  $('forgotPwWrap').classList.add('hide');
+  $('recoveryPassword').focus();
+}
+
+async function saveRecoveredPassword(){
+  const pw = $('recoveryPassword').value;
+  const pw2 = $('recoveryPasswordConfirm').value;
+  if(pw.length < 6){ alert('الباسورد لازم يكون 6 أحرف أو أرقام على الأقل.'); return; }
+  if(pw !== pw2){ alert('كلمتا المرور مش زي بعض، اكتبهما تاني.'); return; }
+  const btn = $('recoverySaveBtn');
+  btn.disabled = true;
+  showLoader();
+  try{
+    const { error } = await db.auth.updateUser({ password: pw });
+    if(error) throw error;
+    isPasswordRecovery = false;
+    $('recoveryPanel').classList.add('hide');
+    $('recoveryPassword').value = '';
+    $('recoveryPasswordConfirm').value = '';
+    await db.auth.signOut();
+    // شيل توكن الاسترجاع من الرابط عشان ما يفضلش في شريط العنوان،
+    // وخلّي ?admin=1 عشان وضع دخول الإدارة يفضل ظاهرًا لصاحب التطبيق
+    history.replaceState(null, '', window.location.origin + window.location.pathname + (adminEntryAllowed ? '?admin=1' : ''));
+    setAuthMode('login');
+    if (adminEntryAllowed && !isAdminLogin) toggleAdminLogin();
+    alert('تم حفظ كلمة المرور الجديدة بنجاح. ادخل بيها دلوقتي.');
+  }catch(e){
+    alert('تعذر حفظ كلمة المرور الجديدة. ممكن لينك الاسترجاع يكون انتهى، اطلب لينك جديد من «نسيت كلمة المرور؟».');
+  }finally{
+    hideLoader();
+    btn.disabled = false;
+  }
 }
 
 async function handleAuth(){
@@ -1151,7 +1241,19 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 function installApp() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt=null; document.getElementById('installBanner').classList.add('hide'); }); } else { alert('من المتصفح: اضغط مشاركة ثم إضافة للشاشة الرئيسية'); } }
 
 setAuthMode('login');
-db.auth.getSession().then(({data:{session}})=>{ if(session) loadApp(session.user); else showScreen('landingScreen'); });
+if (adminEntryAllowed) $('adminToggleWrap').classList.remove('hide');
+db.auth.onAuthStateChange((event) => {
+  if(event === 'PASSWORD_RECOVERY') showRecoveryPanel();
+});
+if(isPasswordRecovery){
+  showRecoveryPanel();
+} else {
+  db.auth.getSession().then(({data:{session}})=>{
+    if(session) loadApp(session.user);
+    else if(adminEntryAllowed){ showScreen('authScreen'); if(!isAdminLogin) toggleAdminLogin(); }
+    else showScreen('landingScreen');
+  });
+}
 </script>
 </body>
 </html>
