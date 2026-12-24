@@ -172,6 +172,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
     <div id="driverFields" class="hide">
       <input type="text" id="vehicle" placeholder="نوع العربية (سوزوكي / ربع نقل / جامبو)" class="inp">
       <input type="text" id="plate" placeholder="رقم اللوحة (مطلوب إجبارياً)" class="inp">
+      <p class="text-xs text-gray-600 bg-yellow-50 border border-yellow-200 rounded-lg p-2 mb-2">بعد إنشاء الحساب هترفع من حسابك: صورة البطاقة، رخصة القيادة، ورخصة العربية. المستندات خاصة وبتظهر للإدارة بس.</p>
     </div>
     <p class="text-xs text-gray-500 mb-2">بالتسجيل أنت توافق على <a href="terms.html" class="underline text-blue-600">الشروط وسياسة الخصوصية</a>.</p>
   </div>
@@ -190,6 +191,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
     💬 تواصل مع الإدارة للتفعيل السريع
   </a>
   <a href="https://t.me/+201008781263" target="_blank" class="bg-sky-500 text-white font-bold py-3 px-6 rounded-lg inline-block shadow w-full mt-2">✈️ تواصل مع الإدارة تليجرام</a>
+  <div id="approvalDriverDocs" class="text-right mt-6"></div>
 </div>
 
 <!-- العميل -->
@@ -233,6 +235,11 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
       <button id="btnDrop" onclick="setPickMode('dropoff')" class="flex-1 py-2 rounded-lg text-sm font-bold">🏁 حدد التسليم</button>
     </div>
     <div id="map"></div>
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-2">
+      <label for="shipmentPapers" class="text-sm font-bold text-blue-900 block mb-1">📎 أوراق الشحنة (اختياري)</label>
+      <p class="text-xs text-gray-600 mb-2">ارفع الفاتورة أو إذن التحميل أو أي تصريح/ورق رسمي للشحنة. صور أو PDF، لحد 6 ملفات وكل ملف 10 ميجا. هتتحفظ في حسابك وأرشيف الإدارة، والسائق المعيّن يقدر يشوفها.</p>
+      <input type="file" id="shipmentPapers" class="inp !mb-0 bg-white" accept="image/*,.pdf,application/pdf" multiple>
+    </div>
     <p class="text-sm font-bold text-center text-green-700 mb-2" id="estimate">اختار نقطة التحميل ثم التسليم</p>
     <button onclick="createOrder()" id="orderBtn" class="w-full bg-yellow-500 font-bold p-3 rounded-lg">تأكيد الطلب</button>
   </div>
@@ -248,6 +255,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
       <p class="text-2xl font-bold text-yellow-500" id="driverWallet">0</p>
     </div>
   </div>
+  <div id="driverDocs"></div>
   <h3 class="font-bold text-lg mb-2 mt-6">رحلاتي الحالية</h3>
   <div id="driverMyOrders"></div>
   <h3 class="font-bold text-lg mb-2 mt-6">طلبات متاحة</h3>
@@ -259,7 +267,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
   <div class="bg-gray-900 p-5 rounded-2xl mb-4 text-center">
     <h2 class="text-2xl font-bold text-yellow-500">لوحة تحكم الإدارة 🛡️</h2>
     <div class="flex justify-center gap-2 mt-2">
-      <button onclick="loadAdminData()" class="bg-gray-700 text-white text-xs px-3 py-1 rounded">🔄 تحديث</button>
+      <button onclick="loadAdminData();loadAdminDocuments()" class="bg-gray-700 text-white text-xs px-3 py-1 rounded">🔄 تحديث</button>
       <button id="notifBtn" onclick="requestNotificationPermission()" class="bg-blue-600 text-white text-xs px-3 py-1 rounded">🔔 تفعيل إشعارات المتصفح</button>
     </div>
   </div>
@@ -274,6 +282,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
 
   <h3 class="font-bold text-lg mb-2 mt-6">تتبع الشحنات النشطة 📍</h3>
   <div id="adminLiveTracking" class="mb-6"></div>
+
+  <h3 class="font-bold text-lg mb-2 mt-6">أرشيف المستندات 🗂️</h3>
+  <p class="text-xs text-gray-500 mb-2">مستندات السواقين وأوراق الشحنات الخاصة. الروابط مؤقتة وبتتفتح للإدارة بس.</p>
+  <div id="adminDocuments" class="mb-6 max-h-96 overflow-y-auto border p-2 rounded-xl bg-gray-50"><p class="text-sm text-gray-500">جاري تحميل المستندات…</p></div>
 
   <h3 class="font-bold text-lg mb-2">إدارة المستخدمين</h3>
   <div id="adminUsersList" class="mb-6"></div>
@@ -293,6 +305,9 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const APP_COMMISSION_PERCENT = 0.05; 
 const WALLET_ENABLED=false;
 const WHATSAPP='201008781263';
+const DOC_BUCKET='documents';
+const DOC_MAX_BYTES=10*1024*1024;
+const DRIVER_DOC_TYPES={national_id:'صورة البطاقة',driving_license:'رخصة القيادة',vehicle_license:'رخصة العربية'};
 const POLL_MS=10000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -599,7 +614,7 @@ async function loadApp(user){
       me=data; 
       $('logoutBtn').classList.remove('hide');
       $('changePwBtn').classList.remove('hide');
-      showScreen('adminScreen');loadAdminData();
+      showScreen('adminScreen');loadAdminData();loadAdminDocuments();
       listenAdminNotifications(); 
       if (Notification.permission === "granted") {
         $('notifBtn').innerText = "✅ الإشعارات مفعلة";
@@ -624,8 +639,8 @@ async function loadApp(user){
     renderClientOrders();setTimeout(initClientMap,200);
     listen(renderClientOrders,'client_id=eq.'+me.id);
   }else if(me.role==='driver'){
-    if(!me.approved)return showScreen('approvalScreen');
-    showScreen('driverScreen');paintWallet();
+    if(!me.approved){showScreen('approvalScreen');renderDriverDocs('approvalDriverDocs');return;}
+    showScreen('driverScreen');paintWallet();renderDriverDocs('driverDocs');
     renderDriverOrders();
     clearInterval(pollTimer);pollTimer=setInterval(renderDriverOrders,POLL_MS);
     startTrackingLocation(); 
@@ -844,6 +859,148 @@ function drawRouteMap(containerId, lat1, lng1, lat2, lng2, driverLat=null, drive
   live[containerId] = { map: m, marker: null }; 
 }
 
+
+// === مستندات السواقين وأوراق الشحنات ===
+function docErrorMessage(e){
+  const msg=String((e&&e.message)||e||'');
+  if(/bucket not found|relation .* does not exist|Could not find the table|schema cache/i.test(msg)) return 'أرشيف المستندات لسه محتاج تفعيل من الإدارة في Supabase. ابعت المستندات واتساب للإدارة مؤقتًا.';
+  if(/row-level security|permission|not authorized|unauthorized/i.test(msg)) return 'مش مسموح برفع أو فتح المستند ده من الحساب الحالي. اتأكد إنك داخل بحسابك، أو ابعته واتساب للإدارة.';
+  return msg || 'حصل خطأ أثناء التعامل مع المستند.';
+}
+function validateDocFile(file){
+  if(!file) throw new Error('اختار ملف الأول');
+  const okType=/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/i.test(file.type||'') || /\.(jpe?g|png|webp|heic|heif|pdf)$/i.test(file.name||'');
+  if(!okType) throw new Error('الملف لازم يكون صورة أو PDF: '+file.name);
+  if(file.size>DOC_MAX_BYTES) throw new Error('الملف أكبر من 10 ميجا: '+file.name);
+}
+function docExtension(file){
+  const m=String(file.name||'').toLowerCase().match(/\.(jpe?g|png|webp|heic|heif|pdf)$/);
+  if(m) return m[1].replace('jpeg','jpg');
+  return (file.type==='application/pdf')?'pdf':'jpg';
+}
+async function uploadDocumentFile(file,category,docType,orderId){
+  if(!me) throw new Error('سجل دخول الأول');
+  validateDocFile(file);
+  const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,9);
+  const path=`${me.id}/${category}/${orderId||'profile'}/${docType}-${stamp}.${docExtension(file)}`;
+  const {error:upErr}=await db.storage.from(DOC_BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
+  if(upErr) throw upErr;
+  const table=category==='driver'?'driver_documents':'shipment_documents';
+  const row=category==='driver'
+    ? {user_id:me.id,doc_type:docType,file_path:path,file_name:file.name,mime_type:file.type||null,file_size:file.size}
+    : {order_id:orderId,client_id:me.id,doc_type:docType,file_path:path,file_name:file.name,mime_type:file.type||null,file_size:file.size};
+  const {data,error}=await db.from(table).insert(row).select('*').single();
+  if(error){
+    try{await db.storage.from(DOC_BUCKET).remove([path]);}catch(_){}
+    throw error;
+  }
+  return data;
+}
+async function openDocument(path){
+  try{
+    const {data,error}=await db.storage.from(DOC_BUCKET).createSignedUrl(path,3600);
+    if(error) throw error;
+    window.open(data.signedUrl,'_blank','noopener');
+  }catch(e){alert(docErrorMessage(e));}
+}
+function documentButtons(docs){
+  return (docs||[]).map(d=>`<button type="button" onclick="openDocument('${esc(d.file_path)}')" class="text-xs bg-gray-800 text-white px-2 py-1 rounded font-bold">📄 ${esc(d.file_name||'فتح المستند')}</button>`).join(' ');
+}
+async function renderDriverDocs(containerId){
+  const box=$(containerId); if(!box||!me) return;
+  box.innerHTML=`<div class="card border-r-4 border-yellow-500"><h3 class="font-bold text-lg mb-1">🪪 مستندات السائق</h3><p class="text-xs text-gray-600 mb-3">ارفع صورة واضحة للبطاقة ورخصة القيادة ورخصة العربية. دي مستندات خاصة، الإدارة بس اللي تقدر تفتحها، وتقدر تستبدل أي مستند برفع نسخة أحدث.</p><div id="${containerId}List" class="text-sm text-gray-500">جاري تحميل المستندات…</div></div>`;
+  let docs=[];
+  try{
+    const {data,error}=await db.from('driver_documents').select('*').eq('user_id',me.id).order('created_at',{ascending:false});
+    if(error) throw error;
+    docs=data||[];
+  }catch(e){
+    const list=$(containerId+'List'); if(list) list.innerHTML=`<p class="text-red-600 text-xs mb-3">${esc(docErrorMessage(e))}</p>`+driverDocUploadRows(containerId,{});
+    return;
+  }
+  const latest={}; docs.forEach(d=>{if(!latest[d.doc_type])latest[d.doc_type]=d;});
+  const list=$(containerId+'List'); if(list) list.innerHTML=driverDocUploadRows(containerId,latest);
+}
+function driverDocUploadRows(containerId,latest){
+  return Object.entries(DRIVER_DOC_TYPES).map(([type,label])=>{
+    const d=latest[type];
+    const inputId=`${containerId}-${type}`;
+    return `<div class="border rounded-lg p-3 mb-2 bg-gray-50">
+      <div class="flex justify-between items-center gap-2 mb-2"><b class="text-sm">${label}</b><span class="text-xs font-bold ${d?'text-green-700':'text-red-600'}">${d?'✅ مرفوع':'لسه ما اترفعش'}</span></div>
+      ${d?`<p class="text-xs text-gray-500 mb-2">آخر رفع: ${new Date(d.created_at).toLocaleString('ar-EG')}</p><div class="mb-2">${documentButtons([d])}</div>`:''}
+      <input type="file" id="${inputId}" class="inp !mb-2 bg-white" accept="image/*,.pdf,application/pdf">
+      <button type="button" onclick="uploadDriverDocument('${type}','${inputId}','${containerId}')" class="w-full bg-yellow-500 font-bold py-2 rounded-lg text-sm">${d?'استبدال المستند':'رفع المستند'}</button>
+    </div>`;
+  }).join('');
+}
+async function uploadDriverDocument(docType,inputId,containerId){
+  const input=$(inputId); const file=input&&input.files&&input.files[0];
+  if(!file) return alert('اختار صورة أو PDF الأول');
+  showLoader();
+  try{
+    await uploadDocumentFile(file,'driver',docType,null);
+    alert('تم رفع '+DRIVER_DOC_TYPES[docType]+' وحفظه في حسابك.');
+    await renderDriverDocs(containerId);
+  }catch(e){alert(docErrorMessage(e));}
+  finally{hideLoader();}
+}
+async function uploadShipmentPapers(orderId,files){
+  const list=Array.from(files||[]);
+  if(list.length>6) throw new Error('الحد الأقصى 6 ملفات للشحنة');
+  list.forEach(validateDocFile);
+  const uploaded=[];
+  for(const file of list) uploaded.push(await uploadDocumentFile(file,'shipment','shipment_paper',orderId));
+  return uploaded;
+}
+async function uploadOrderPapers(orderId,inputId){
+  const input=$(inputId); const files=input&&input.files;
+  if(!files||!files.length) return alert('اختار أوراق الشحنة الأول');
+  showLoader();
+  try{
+    await uploadShipmentPapers(orderId,files);
+    alert('تم رفع أوراق الشحنة وحفظها في حسابك وأرشيف الإدارة.');
+    if(me&&me.role==='client') renderClientOrders();
+  }catch(e){alert(docErrorMessage(e));}
+  finally{hideLoader();}
+}
+async function fetchShipmentDocuments(orderIds){
+  const grouped={};
+  if(!orderIds||!orderIds.length) return grouped;
+  try{
+    const {data,error}=await db.from('shipment_documents').select('*').in('order_id',orderIds).order('created_at',{ascending:false});
+    if(error) throw error;
+    (data||[]).forEach(d=>{(grouped[d.order_id]=grouped[d.order_id]||[]).push(d);});
+  }catch(e){console.warn('Shipment documents unavailable',e);}
+  return grouped;
+}
+function shipmentPapersBox(orderId,docs,allowUpload){
+  const inputId='orderPapers-'+orderId;
+  return `<div class="mt-3 bg-blue-50 border border-blue-200 rounded-lg p-3">
+    <p class="text-sm font-bold text-blue-900 mb-1">📎 أوراق الشحنة ${docs&&docs.length?`(${docs.length})`:''}</p>
+    ${docs&&docs.length?`<div class="flex flex-wrap gap-1 mb-2">${documentButtons(docs)}</div>`:'<p class="text-xs text-gray-600 mb-2">لسه مفيش فاتورة أو أوراق مرفوعة للشحنة دي.</p>'}
+    ${allowUpload?`<input type="file" id="${inputId}" class="inp !mb-2 bg-white" accept="image/*,.pdf,application/pdf" multiple><button type="button" onclick="uploadOrderPapers('${esc(orderId)}','${inputId}')" class="w-full bg-blue-600 text-white font-bold py-2 rounded-lg text-sm">رفع أوراق الشحنة</button>`:''}
+  </div>`;
+}
+async function loadAdminDocuments(){
+  const box=$('adminDocuments'); if(!box) return;
+  try{
+    const [driverRes,shipmentRes]=await Promise.all([
+      db.from('driver_documents').select('*, driver:profiles!driver_documents_user_id_fkey(full_name,phone,vehicle_type,plate_number)').order('created_at',{ascending:false}).limit(200),
+      db.from('shipment_documents').select('*, client:profiles!shipment_documents_client_id_fkey(full_name,phone), order:orders!shipment_documents_order_id_fkey(cargo_type,pickup_address,dropoff_address,status)').order('created_at',{ascending:false}).limit(200)
+    ]);
+    if(driverRes.error) throw driverRes.error;
+    if(shipmentRes.error) throw shipmentRes.error;
+    const driverDocs=driverRes.data||[], shipmentDocs=shipmentRes.data||[];
+    let html=`<h4 class="font-bold text-sm mb-2">مستندات السواقين (${driverDocs.length})</h4>`;
+    html+=driverDocs.map(d=>`<div class="card mb-2 text-sm border-r-4 border-yellow-500"><p><b>${esc((d.driver&&d.driver.full_name)||'سائق')}</b> ${d.driver&&d.driver.phone?'('+esc(d.driver.phone)+')':''}</p><p class="text-xs text-gray-600">${esc(DRIVER_DOC_TYPES[d.doc_type]||d.doc_type)}${d.driver&&d.driver.vehicle_type?' • '+esc(d.driver.vehicle_type):''}${d.driver&&d.driver.plate_number?' • لوحة '+esc(d.driver.plate_number):''}</p><p class="text-xs text-gray-400 mb-2">${new Date(d.created_at).toLocaleString('ar-EG')}</p>${documentButtons([d])}</div>`).join('')||'<p class="text-sm text-gray-500 mb-4">لا توجد مستندات سواقين مرفوعة</p>';
+    html+=`<h4 class="font-bold text-sm mb-2 mt-5">أوراق الشحنات (${shipmentDocs.length})</h4>`;
+    html+=shipmentDocs.map(d=>`<div class="card mb-2 text-sm border-r-4 border-blue-500"><p><b>${esc((d.order&&d.order.cargo_type)||'شحنة')}</b> ${d.order?'• '+esc(STATUS[d.order.status]||d.order.status):''}</p><p class="text-xs text-gray-600">العميل: ${esc((d.client&&d.client.full_name)||'غير معروف')} ${d.client&&d.client.phone?'('+esc(d.client.phone)+')':''}</p>${d.order?`<p class="text-xs text-gray-600">📍 ${esc(d.order.pickup_address)}<br>🏁 ${esc(d.order.dropoff_address)}</p>`:''}<p class="text-xs text-gray-400 mb-2">${new Date(d.created_at).toLocaleString('ar-EG')}</p>${documentButtons([d])}</div>`).join('')||'<p class="text-sm text-gray-500">لا توجد أوراق شحنات مرفوعة</p>';
+    box.innerHTML=html;
+  }catch(e){
+    box.innerHTML=`<p class="text-sm text-red-600 font-bold">${esc(docErrorMessage(e))}</p><p class="text-xs text-gray-500 mt-1">شغّل ملف supabase-documents.sql مرة واحدة في Supabase SQL Editor لتفعيل الأرشيف الخاص.</p>`;
+  }
+}
+
 async function createOrder(){
   const pickup=$('pickup').value.trim(),dropoff=$('dropoff').value.trim(),cargo=$('cargoType').value;
   const weight=$('weight').value ? parseFloat($('weight').value) : 0;
@@ -855,6 +1012,7 @@ async function createOrder(){
     try { finalPrice = await rpc('estimate_price',{a1:pos.pickup[0],o1:pos.pickup[1],a2:pos.dropoff[0],o2:pos.dropoff[1],v:$('vehicleType').value}); } catch(e) { return alert('خطأ في السعر'); }
   }
   if(!pickup||!dropoff || !pos.pickup||!pos.dropoff) return alert('ادخل العناوين وحدد الخريطة');
+  try{ const pf=$('shipmentPapers')&&$('shipmentPapers').files; if(pf&&pf.length>6) throw new Error('الحد الأقصى 6 ملفات للشحنة'); Array.from(pf||[]).forEach(validateDocFile); }catch(e){return alert(e.message);}
   
   const btn=$('orderBtn');btn.disabled=true;
   try{
@@ -862,8 +1020,14 @@ async function createOrder(){
       p_dlat:pos.dropoff[0],p_dlng:pos.dropoff[1],p_vehicle:$('vehicleType').value, p_cargo: cargo,
       p_weight: weight, p_desc: desc, p_pay:'cash', p_price: finalPrice});
     try { const tt = $('tripType') ? $('tripType').value : 'special'; if (newOrderId) await rpc('set_order_trip_type',{p_order_id:newOrderId,p_trip_type:tt}); } catch(e) {}
-    alert('تم إرسال الطلب!');
-    $('pickup').value='';$('dropoff').value='';$('weight').value='';$('cargoDesc').value='';$('customPrice').value='';
+    let papersNote='';
+    const paperFiles=$('shipmentPapers')&&$('shipmentPapers').files;
+    if(newOrderId&&paperFiles&&paperFiles.length){
+      try{ await uploadShipmentPapers(newOrderId,paperFiles); papersNote=' وتم رفع أوراق الشحنة وحفظها في حسابك.'; }
+      catch(e){ papersNote=' لكن أوراق الشحنة ما اترفعتش: '+docErrorMessage(e)+' تقدر ترفعها من كارت الشحنة أو تبعتها واتساب.'; }
+    }
+    alert('تم إرسال الطلب!'+papersNote);
+    $('pickup').value='';$('dropoff').value='';$('weight').value='';$('cargoDesc').value='';$('customPrice').value='';if($('shipmentPapers'))$('shipmentPapers').value='';
     initClientMap();updateEstimate(); refreshMe();renderClientOrders();
   }catch(e){alert(e.message);}
   btn.disabled=false;
@@ -878,6 +1042,7 @@ async function renderClientOrders(){
 
   const{data:orders}=await db.from('orders').select('*, driver:profiles!orders_driver_id_fkey(phone)').eq('client_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
   const{data:secrets}=await db.from('order_secrets').select('order_id,otp_code');
+  const shipmentDocs=await fetchShipmentDocuments((orders||[]).map(o=>o.id));
   const otps={};(secrets||[]).forEach(s=>otps[s.order_id]=s.otp_code);
   
   known={};
@@ -921,6 +1086,7 @@ async function renderClientOrders(){
       ${waBtn}
       ${negotiationBox}
       <p class="text-sm text-blue-700 font-bold mb-2 mt-2">الدفع: كاش</p>
+      ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],o.status!=='cancelled')}
       ${otp}${rating}${cancel}
     </div>`;
   }).join('') || '<p class="text-sm text-gray-500">لا توجد طلبات</p>';
@@ -955,6 +1121,7 @@ async function renderDriverOrders(){
 
   const{data:myOrders}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(phone)').eq('driver_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
   const{data:pend}=await db.from('orders').select('*').eq('status','pending').is('driver_id',null);
+  const shipmentDocs=await fetchShipmentDocuments((myOrders||[]).map(o=>o.id));
   const allOrders=myOrders||[];
   
   if($('driverMyOrders')){
@@ -986,6 +1153,7 @@ async function renderDriverOrders(){
         <p class="text-sm mt-2 text-gray-600">📍 من: ${esc(o.pickup_address)}<br>🏁 إلى: ${esc(o.dropoff_address)}</p>
         ${details} <p class="font-bold mt-2">سعر الشحنة: ${money(o.price)} + (بوابات: ${money(o.toll_fees||0)})</p>
         ${mapBox}
+        ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],false)}
         ${waBtn}
         ${actionBtn}
       </div>`;
