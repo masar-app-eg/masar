@@ -1204,7 +1204,7 @@ function showPendingRoute(id, lat1, lng1, lat2, lng2) {
 
 async function acceptOrder(id){ try{ const res = await rpc('accept_order',{p_id:id}); if(res){alert('تم القبول!');renderDriverOrders();} else alert('تم قبوله بواسطة سائق آخر.'); }catch(e){alert(e.message);} }
 async function pickupOrder(id){ if(!confirm('استلمت الشحنة؟')) return; try{ await rpc('pickup_order', { p_order_id: id }); alert('تم الاستلام!'); renderDriverOrders(); } catch(e){ alert('خطأ'); } }
-async function deliverOrder(id){ const otp = prompt('أدخل كود التسليم:'); if(!otp) return; try{ await rpc('verify_delivery', { p_order_id: id, p_otp: otp }); alert('تم التسليم!'); renderDriverOrders(); refreshMe(); } catch(e){ alert('كود خاطئ'); } }
+async function deliverOrder(id){ const otp = prompt('أدخل كود التسليم:'); if(!otp) return; try{ const ok = await rpc('verify_delivery', { p_order_id: id, p_otp: otp }); if(ok === false){ alert('كود خاطئ، جرّب تاني.'); return; } alert('تم التسليم!'); renderDriverOrders(); refreshMe(); } catch(e){ alert((e && e.message) ? e.message : 'كود خاطئ'); } }
 async function addTollFee(orderId) { const amount = prompt('رسوم البوابات:'); if (amount === null || amount === '' || isNaN(amount)) return; try { await rpc('add_toll_fees', { p_order_id: orderId, p_amount: parseFloat(amount) }); alert('تم الإضافة'); renderDriverOrders(); } catch(e) { alert('خطأ'); } }
 async function showReceipt(orderId){ try{ const otp=await rpc('get_order_otp',{p_order_id:orderId}); alert('كود التسليم: ' + otp); }catch(e){alert('خطأ');} }
 
