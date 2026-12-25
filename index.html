@@ -255,6 +255,11 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
       <p class="text-2xl font-bold text-yellow-500" id="driverWallet">0</p>
     </div>
   </div>
+  <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 mb-4 text-center">
+    <p class="text-sm font-bold text-gray-800 mb-2">عايز تعرف بالطلبات الجديدة أول ما تنزل؟</p>
+    <button onclick="openDriverTelegram()" class="w-full bg-blue-600 text-white font-black p-3 rounded-xl">📲 فعّل إشعارات تليجرام</button>
+    <p class="text-xs text-gray-500 mt-2">هتفتح تليجرام وتدخل جروب السواقين، وكل طلب جديد هيوصلك هناك.</p>
+  </div>
   <div id="driverDocs"></div>
   <h3 class="font-bold text-lg mb-2 mt-6">رحلاتي الحالية</h3>
   <div id="driverMyOrders"></div>
@@ -1116,6 +1121,18 @@ async function makeOffer(id) {
 }
 
 // === شاشة السائق ===
+// يفتح تليجرام على جروب السواقين. لينك t.me بيفتح التطبيق لو متسطب،
+// ولو مش متسطب بيفتح صفحة الجروب في المتصفح.
+function openDriverTelegram(){
+  const url = 'https://t.me/+_3kLMB0epN9jYzA0';
+  try {
+    const w = window.open(url, '_blank', 'noopener');
+    if (!w) location.href = url;
+  } catch (e) {
+    location.href = url;
+  }
+}
+
 async function renderDriverOrders(){
   clearAllMaps(); 
 
