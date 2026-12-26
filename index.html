@@ -8,14 +8,17 @@
 <meta property="og:description" content="اطلب شحنتك داخل مصر، اعرف السعر قبل التأكيد، وتابع السائق مباشرة.">
 <meta property="og:type" content="website">
 <title>مسار | MASAR</title>
-<link rel="manifest" href="manifest.json?v=3">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="manifest" href="manifest.json?v=4">
+<meta name="theme-color" content="#111827">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.css" integrity="sha384-n6BdBD4Ahcb9IGZDgjgv0hV2a/y2WOCf1n0kEMZDpZySy/Hv1QMAtLIrC3y9oIZD" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.min.js" integrity="sha384-zrm1q65LH2XNQGGAMh01YoazIXTG9/85F1roc3oVY/fnVsX8S9LaDuf3eEIGsuWl" crossorigin="anonymous"></script>
 <style>
 body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
 .hide{display:none!important}
@@ -38,6 +41,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
 .stat-card:active { transform: scale(0.95); }
 .stat-active { ring: 2px solid #eab308; box-shadow: 0 0 0 2px #eab308; }
 </style>
+<link rel="stylesheet" href="tailwind.css?v=1">
 </head>
 <body>
 
@@ -52,7 +56,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
   </div>
 </div>
 
-<div id="installBanner" class="hide fixed bottom-20 left-4 right-4 bg-gray-900 text-white p-3 rounded-xl shadow-2xl z-[9999] border border-gray-700 flex justify-between items-center" dir="rtl">
+<div id="installBanner" class="hide bg-gray-900 text-white p-3 rounded-xl shadow-2xl z-[9999] border border-gray-700 flex justify-between items-center" dir="rtl">
   <div class="flex items-center gap-3">
     <div class="bg-yellow-500 text-black font-black text-xl rounded-lg w-10 h-10 flex items-center justify-center">M</div>
     <div>
@@ -62,7 +66,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
   </div>
   <div class="flex gap-2">
     <button onclick="installApp()" id="btnInstall" class="bg-yellow-500 text-black px-3 py-1.5 rounded-lg text-sm font-bold">تثبيت</button>
-    <button onclick="document.getElementById('installBanner').classList.add('hide')" class="text-gray-400 hover:text-white px-2">✕</button>
+    <button onclick="dismissInstallBanner()" class="text-gray-400 hover:text-white px-2">✕</button>
   </div>
 </div>
 
@@ -745,7 +749,7 @@ function stopTrackingLocation() {
 
 async function refreshMe(){ const{data}=await db.from('profiles').select('*').eq('id',me.id).maybeSingle(); if(data){me=data;paintWallet();} }
 function paintWallet(){ if(me.role==='driver'){ $('driverWallet').innerText=money(me.wallet_balance); } }
-function showScreen(id){ ['landingScreen','authScreen','clientScreen','driverScreen','adminScreen','approvalScreen'].forEach(s=>$(s).classList.add('hide')); $(id).classList.remove('hide'); window.scrollTo({top:0,behavior:'smooth'}); }
+function showScreen(id){ if(id==='adminScreen' && !(me && me.role==='admin')) id='landingScreen'; ['landingScreen','authScreen','clientScreen','driverScreen','adminScreen','approvalScreen'].forEach(s=>$(s).classList.add('hide')); $(id).classList.remove('hide'); window.scrollTo({top:0,behavior:'smooth'}); }
 async function logout(){ stopTrackingLocation(); clearInterval(pollTimer); await db.auth.signOut();location.reload(); }
 
 function listen(rerender,filter){
@@ -987,6 +991,7 @@ function shipmentPapersBox(orderId,docs,allowUpload){
   </div>`;
 }
 async function loadAdminDocuments(){
+  if(!me || me.role!=='admin') return;
   const box=$('adminDocuments'); if(!box) return;
   try{
     const [driverRes,shipmentRes]=await Promise.all([
@@ -1232,6 +1237,7 @@ function filterAdminOrders(status) {
 }
 
 async function loadAdminData(){
+  if(!me || me.role!=='admin') return;
   clearAllMaps(); 
   
   const{data:os}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(full_name, phone), driver:profiles!orders_driver_id_fkey(full_name, phone)').order('created_at',{ascending:false});
@@ -1422,14 +1428,30 @@ async function deleteUser(id, name) {
 }
 
 let deferredPrompt;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; const banner=document.getElementById('installBanner'); if(banner) banner.classList.remove('hide'); });
-function installApp() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt=null; document.getElementById('installBanner').classList.add('hide'); }); } else { alert('من المتصفح: اضغط مشاركة ثم إضافة للشاشة الرئيسية'); } }
+let bannerTimer=null;
+function showInstallBanner(){
+  const banner=document.getElementById('installBanner');
+  if(!banner || banner.dataset.dismissed==='1') return;
+  banner.classList.remove('hide');
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(dismissInstallBanner,15000);
+}
+function dismissInstallBanner(){
+  const banner=document.getElementById('installBanner');
+  clearTimeout(bannerTimer);
+  if(banner){ banner.classList.add('hide'); banner.dataset.dismissed='1'; }
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; setTimeout(showInstallBanner, 4000); });
+function installApp() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt=null; dismissInstallBanner(); }); } else { alert('من المتصفح: اضغط مشاركة ثم إضافة للشاشة الرئيسية'); } }
 
 setAuthMode('login');
 if (adminEntryAllowed) $('adminToggleWrap').classList.remove('hide');
 db.auth.onAuthStateChange((event) => {
   if(event === 'PASSWORD_RECOVERY') showRecoveryPanel();
 });
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
 if(isPasswordRecovery){
   showRecoveryPanel();
 } else {

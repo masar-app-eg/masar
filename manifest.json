@@ -1,16 +1,32 @@
 {
   "name": "مسار | MASAR",
   "short_name": "مسار",
-  "start_url": "./index.html",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#111827",
   "icons": [
     {
-      "src": "data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTEyIDUxMiIgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMDAiIGZpbGw9IiMxMTE4MjciIC8+PHBhdGggZD0iTSAxMjAgMjUwIEMgMTgwIDEyMCwgMzMwIDQwMCwgMzkwIDI2MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzc0MTUxIiBzdHJva2Utd2lkdGg9IjEyIiBzdHJva2UtZGFzaGFycmF5PSIxNiAxNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHRleHQgeD0iMjU2IiB5PSIzMTAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIyMjAiIGZpbGw9IiNGRkZGRkYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSItNSI+TTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMjAsIDE3MCkiPjxwYXRoIGQ9Ik0gMjAgMCBDIDggMCAwIDggMCAyMCBDIDAgMzUgMjAgNTAgMjAgNTAgQyAyMCA1MCA0MCAzNSA0MCAyMCBDIDQwIDggMzIgMCAyMCAwIFoiIGZpbGw9IiNGNTlFMEIiLz48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSI3IiBmaWxsPSIjMTExODI3Ii8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2MCwgMjcwKSI+PHJlY3QgeD0iMCIgeT0iMTAiIHdpZHRoPSIyOCIgaGVpZ2h0PSIyMCIgcng9IjQiIGZpbGw9IiNGNTlFMEIiLz48cmVjdCB4PSIyOCIgeT0iMTgiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiNGNTlFMEIiLz48Y2lyY2xlIGN4PSI4IiBjeT0iMzIiIHI9IjYiIGZpbGw9IiMxMTE4MjciIHN0cm9rZT0iI0Y1OUUwQiIgc3Ryb2tlLXdpZHRoPSIzIi8+PGNpcmNsZSBjeD0iMzQiIGN5PSIzMiIgcj0iNiIgZmlsbD0iIzExMTgyNyIgc3Ryb2tlPSIjRjU5RTBCIiBzdHJva2Utd2lkdGg9IjMiLz48L2c+PHRleHQgeD0iMjU2IiB5PSI0MjAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSI4MCIgZmlsbD0iI0Y1OUUwQiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+2YXYs9in2LE8L3RleHQ+PC9zdmc+",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./",
+  "scope": "./",
+  "lang": "ar",
+  "dir": "rtl"
 }
