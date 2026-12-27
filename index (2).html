@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="مسار لنقل الشحنات داخل مصر: اعرف السعر قبل ما تأكد، تابع السائق مباشرة، واستلم بكود تسليم. الدفع كاش.">
+<meta property="og:title" content="مسار | MASAR">
+<meta property="og:description" content="اطلب شحنتك داخل مصر، اعرف السعر قبل التأكيد، وتابع السائق مباشرة.">
+<meta property="og:type" content="website">
+<title>مسار | MASAR</title>
+<link rel="manifest" href="manifest.json?v=4">
+<meta name="theme-color" content="#111827">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.css" integrity="sha384-n6BdBD4Ahcb9IGZDgjgv0hV2a/y2WOCf1n0kEMZDpZySy/Hv1QMAtLIrC3y9oIZD" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.min.js" integrity="sha384-zrm1q65LH2XNQGGAMh01YoazIXTG9/85F1roc3oVY/fnVsX8S9LaDuf3eEIGsuWl" crossorigin="anonymous"></script>
+<style>
+body{font-family:'Cairo',sans-serif;background:#f3f4f6;padding-bottom:80px}
+.hide{display:none!important}
+#map{height:240px;width:100%;border-radius:8px;margin:8px 0;border:1px solid #ccc;z-index:0}
+.route-map{height:200px;width:100%;border-radius:8px;margin:8px 0;border:1px solid #ccc;z-index:0}
+.truck{font-size:24px;text-align:center;line-height:24px; filter: drop-shadow(0 0 3px white);}
+.star{font-size:26px;cursor:pointer;color:#d1d5db}.star:hover{color:#f59e0b}
+.inp{width:100%;padding:.6rem;border:1px solid #d1d5db;border-radius:.5rem;margin-bottom:.5rem;background:#fff}
+.card{background:#fff;padding:1rem;border-radius:.75rem;box-shadow:0 1px 2px #0001;margin-bottom:.75rem}
+.leaflet-routing-container { display: none !important; }
+
+/* تنسيقات الإشعارات */
+#toastContainer { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; }
+.toast { background: #1f2937; color: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); display: flex; justify-content: space-between; align-items: center; border-right: 5px solid #eab308; animation: slideDown 0.3s ease-out; }
+@keyframes slideDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.toast-close { cursor: pointer; color: #9ca3af; font-weight: bold; font-size: 20px; }
+
+/* تنسيقات الإحصائيات التفاعلية */
+.stat-card { cursor: pointer; transition: transform 0.1s; }
+.stat-card:active { transform: scale(0.95); }
+.stat-active { ring: 2px solid #eab308; box-shadow: 0 0 0 2px #eab308; }
+</style>
+<link rel="stylesheet" href="tailwind.css?v=1">
+</head>
+<body>
+
+<!-- حاوية الإشعارات -->
+<div id="toastContainer"></div>
+
+<!-- شاشة التحميل -->
+<div id="loader" class="hide fixed inset-0 bg-black bg-opacity-50 z-[9999] flex justify-center items-center">
+  <div class="bg-white p-5 rounded-xl font-bold flex flex-col items-center">
+    <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-yellow-500 mb-3"></div>
+    <p>جاري التحميل...</p>
+  </div>
+</div>
+
+<div id="installBanner" class="hide bg-gray-900 text-white p-3 rounded-xl shadow-2xl z-[9999] border border-gray-700 flex justify-between items-center" dir="rtl">
+  <div class="flex items-center gap-3">
+    <div class="bg-yellow-500 text-black font-black text-xl rounded-lg w-10 h-10 flex items-center justify-center">M</div>
+    <div>
+      <p class="font-bold text-sm">ثبت تطبيق مسار</p>
+      <p class="text-xs text-gray-400" id="installDesc">ثبته وافتحه من الشاشة الرئيسية بضغطة واحدة</p>
+    </div>
+  </div>
+  <div class="flex gap-2">
+    <button onclick="installApp()" id="btnInstall" class="bg-yellow-500 text-black px-3 py-1.5 rounded-lg text-sm font-bold">تثبيت</button>
+    <button onclick="dismissInstallBanner()" class="text-gray-400 hover:text-white px-2">✕</button>
+  </div>
+</div>
+
+<header class="bg-gray-900 text-white p-4 flex justify-between items-center sticky top-0 z-50 shadow-md">
+  <div class="flex items-center gap-3">
+    <div class="bg-yellow-500 text-black font-black text-xl rounded-lg w-10 h-10 flex items-center justify-center">M</div>
+    <h1 class="text-xl font-bold">مسار <span class="text-yellow-500 text-sm">MASAR</span></h1>
+  </div>
+  <div class="flex gap-2">
+    <button onclick="changePassword()" id="changePwBtn" class="hide text-sm bg-blue-600 px-3 py-1 rounded text-white font-bold">تغيير الباسورد</button>
+    <button onclick="logout()" id="logoutBtn" class="hide text-sm bg-gray-700 px-3 py-1 rounded">خروج</button>
+  </div>
+</header>
+
+<main class="max-w-md mx-auto p-4">
+
+<section id="landingScreen" class="hide mt-4">
+  <div class="bg-gray-900 text-white rounded-3xl p-6 shadow-xl overflow-hidden">
+    <p class="text-yellow-400 font-black text-sm mb-2">شحن ونقل داخل مصر 🚚</p>
+    <h2 class="text-3xl font-black leading-snug">عندك شحنة؟<br>اعرف السعر قبل ما تأكّد.</h2>
+    <p class="text-gray-300 mt-3 leading-7">اطلب عربية لنقل شحنتك، تابع السائق مباشرة، واستلم بكود تسليم يحمي شحنتك. الدفع كاش.</p>
+    <div class="grid grid-cols-3 gap-2 mt-5 text-center text-xs font-bold">
+      <div class="bg-white/10 rounded-xl p-3">💰<br>سعر واضح</div>
+      <div class="bg-white/10 rounded-xl p-3">📍<br>تتبع مباشر</div>
+      <div class="bg-white/10 rounded-xl p-3">🔐<br>كود تسليم</div>
+    </div>
+    <button onclick="openAuth('register','client')" class="w-full bg-yellow-500 text-black font-black p-4 rounded-xl mt-5">اطلب شحنة دلوقتي</button>
+    <button onclick="openAuth('login')" class="w-full bg-white/10 text-white font-bold p-3 rounded-xl mt-2">عندي حساب، دخول</button>
+  </div>
+
+  <div class="card mt-4">
+    <h3 class="font-black text-xl mb-1">احسب سعر شحنتك</h3>
+    <p class="text-sm text-gray-500 mb-4">من غير ما تعمل حساب. اكتب مكان التحميل والتسليم واختار نوع العربية.</p>
+    <input type="text" id="guestPickup" placeholder="منين؟ مثال: دمنهور" class="inp" maxlength="200">
+    <input type="text" id="guestDropoff" placeholder="لفين؟ مثال: مدينة نصر، القاهرة" class="inp" maxlength="200">
+    <select id="guestCargo" class="inp">
+      <option value="أثاث">🛋️ أثاث</option>
+      <option value="أجهزة كهربائية">📺 أجهزة كهربائية</option>
+      <option value="قطع غيار">⚙️ قطع غيار</option>
+      <option value="مواد غذائية">🛒 مواد غذائية</option>
+      <option value="ملابس">👕 ملابس</option>
+      <option value="مواد بناء">🧱 مواد بناء</option>
+      <option value="أخرى">📦 أخرى</option>
+    </select>
+    <select id="guestVehicle" class="inp">
+      <option value="light">🚐 نقل خفيف</option>
+      <option value="medium">🚚 نقل متوسط</option>
+      <option value="heavy">🚛 نقل ثقيل</option>
+    </select>
+    <button id="guestEstimateBtn" onclick="guestEstimate()" class="w-full bg-gray-900 text-white font-black p-3 rounded-xl">احسب السعر التقديري</button>
+    <p id="guestEstimateResult" class="text-center font-black text-green-700 mt-3"></p>
+    <button onclick="guestWhatsAppQuote()" class="w-full bg-green-500 text-white font-black p-3 rounded-xl mt-2">💬 ابعت تفاصيل الشحنة واتساب</button>
+    <p class="text-xs text-gray-500 text-center mt-2">السعر النهائي بيتأكد حسب العنوان الدقيق وحجم الشحنة وموعد النقل.</p>
+  </div>
+
+  <div class="card">
+    <h3 class="font-black text-xl mb-4">مسار بيشتغل إزاي؟</h3>
+    <ol class="space-y-3 text-sm leading-6">
+      <li><b>1. اطلب:</b> حدد مكان التحميل والتسليم ونوع الشحنة.</li>
+      <li><b>2. أكّد السعر:</b> شوف السعر قبل ما الطلب يتنفذ.</li>
+      <li><b>3. تابع واستلم:</b> تابع السائق على الخريطة، والتسليم بيتم بكود خاص.</li>
+    </ol>
+  </div>
+
+  <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-5 mb-4">
+    <h3 class="font-black text-lg">إنت سائق؟ متسافرش فاضي</h3>
+    <p class="text-sm text-gray-600 mt-1">سجل عربيتك واستقبل طلبات، وخصوصًا حمولات الرجوع في نفس طريقك.</p>
+    <button onclick="openAuth('register','driver')" class="w-full bg-yellow-500 text-black font-black p-3 rounded-xl mt-3">سجل كسائق</button>
+  </div>
+</section>
+
+<div id="authScreen" class="hide bg-white p-6 rounded-2xl shadow-lg mt-6">
+  <button onclick="showScreen('landingScreen')" class="text-sm font-bold text-gray-500 mb-4">← رجوع للتعريف بمسار</button>
+  <div class="flex mb-4 bg-gray-100 rounded-lg p-1">
+    <button id="tabLogin" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg font-bold">دخول</button>
+    <button id="tabReg" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg font-bold">حساب جديد</button>
+  </div>
+
+  <div id="adminEmailField" class="hide">
+    <p class="text-xs text-red-600 font-bold mb-1">أنت في وضع دخول الإدارة:</p>
+    <input type="email" id="adminEmail" placeholder="إيميل الإدارة" class="inp" dir="ltr">
+  </div>
+
+  <div id="userPhoneField">
+    <input type="tel" id="phoneInput" placeholder="رقم الموبايل (مثال: 01012345678)" class="inp font-bold" dir="ltr" maxlength="11" required>
+  </div>
+
+  <input type="password" id="password" placeholder="اكتب الباسورد" class="inp text-right" dir="rtl" required>
+  <div id="forgotPwWrap" class="text-left -mt-2 mb-3">
+    <button type="button" onclick="forgotPassword()" id="forgotPwBtn" class="text-sm text-blue-600 font-bold underline">نسيت كلمة المرور؟</button>
+  </div>
+
+  <div id="recoveryPanel" class="hide bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-4">
+    <h3 class="font-black mb-1">تعيين كلمة مرور جديدة</h3>
+    <p class="text-xs text-gray-600 mb-3">اكتب كلمة المرور الجديدة مرتين، وبعد الحفظ ادخل بيها عادي.</p>
+    <input type="password" id="recoveryPassword" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" class="inp text-right" dir="rtl" autocomplete="new-password">
+    <input type="password" id="recoveryPasswordConfirm" placeholder="كرر كلمة المرور الجديدة" class="inp text-right" dir="rtl" autocomplete="new-password">
+    <button type="button" onclick="saveRecoveredPassword()" id="recoverySaveBtn" class="w-full bg-yellow-500 font-black p-3 rounded-lg">حفظ كلمة المرور الجديدة</button>
+  </div>
+
+  <div id="regFields" class="hide">
+    <select id="role" class="inp" onchange="$('driverFields').classList.toggle('hide',this.value!=='driver')">
+      <option value="client">عميل (أطلب شحنة)</option>
+      <option value="driver">سائق (أستلم شحنات)</option>
+    </select>
+    <input type="text" id="name" placeholder="الاسم بالكامل" class="inp" required>
+    <div id="driverFields" class="hide">
+      <input type="text" id="vehicle" placeholder="نوع العربية (سوزوكي / ربع نقل / جامبو)" class="inp">
+      <input type="text" id="plate" placeholder="رقم اللوحة (مطلوب إجبارياً)" class="inp">
+      <p class="text-xs text-gray-600 bg-yellow-50 border border-yellow-200 rounded-lg p-2 mb-2">بعد إنشاء الحساب هترفع من حسابك: صورة البطاقة، رخصة القيادة، ورخصة العربية. المستندات خاصة وبتظهر للإدارة بس.</p>
+    </div>
+    <p class="text-xs text-gray-500 mb-2">بالتسجيل أنت توافق على <a href="terms.html" class="underline text-blue-600">الشروط وسياسة الخصوصية</a>.</p>
+  </div>
+  
+  <button onclick="handleAuth()" id="authBtn" class="w-full bg-yellow-500 font-bold p-3 rounded-lg">دخول</button>
+  <div id="adminEntryWrap" class="text-center mt-4">
+    <a href="?admin=1" class="text-xs text-gray-400 underline">دخول الإدارة</a>
+  </div>
+  <div id="adminToggleWrap" class="text-center mt-4 hide">
+    <button onclick="toggleAdminLogin()" id="adminToggleBtn" class="text-xs text-gray-400 underline">دخول الإدارة (لصاحب التطبيق)</button>
+  </div>
+</div>
+
+<div id="approvalScreen" class="hide text-center card mt-10 p-8">
+  <div class="text-5xl mb-4 animate-bounce">⏳</div>
+  <h2 class="text-xl font-bold text-red-600 mb-2">حسابك قيد المراجعة</h2>
+  <p class="text-sm text-gray-600 mb-6">سيتم تفعيل حسابك قريباً من قبل الإدارة.</p>
+  <a href="https://wa.me/201008781263?text=مرحباً، أنا سجلت في تطبيق مسار وأريد تفعيل حسابي." target="_blank" class="bg-green-500 text-white font-bold py-3 px-6 rounded-lg inline-block shadow w-full">
+    💬 تواصل مع الإدارة للتفعيل السريع
+  </a>
+  <a href="https://t.me/+201008781263" target="_blank" class="bg-sky-500 text-white font-bold py-3 px-6 rounded-lg inline-block shadow w-full mt-2">✈️ تواصل مع الإدارة تليجرام</a>
+  <div id="approvalDriverDocs" class="text-right mt-6"></div>
+</div>
+
+<!-- العميل -->
+<div id="clientScreen" class="hide">
+  <div class="card">
+    <h3 class="font-bold text-lg mb-3">طلب شحنة جديدة</h3>
+    <div class="flex gap-2 mb-2">
+      <input type="text" id="pickup" placeholder="عنوان التحميل" class="inp !mb-0" maxlength="200">
+      <button onclick="searchAddress('pickup')" class="bg-gray-200 px-3 rounded-lg font-bold">🔍</button>
+    </div>
+    <div class="flex gap-2 mb-2">
+      <input type="text" id="dropoff" placeholder="عنوان التسليم" class="inp !mb-0" maxlength="200">
+      <button onclick="searchAddress('dropoff')" class="bg-gray-200 px-3 rounded-lg font-bold">🔍</button>
+    </div>
+    <select id="cargoType" class="inp font-bold">
+      <option value="أثاث">🛋️ أثاث</option>
+      <option value="أجهزة كهربائية">📺 أجهزة كهربائية</option>
+      <option value="قطع غيار">⚙️ قطع غيار</option>
+      <option value="مواد غذائية">🛒 مواد غذائية</option>
+      <option value="ملابس">👕 ملابس</option>
+      <option value="مواد بناء">🧱 مواد بناء</option>
+      <option value="أخرى">📦 أخرى</option>
+    </select>
+    <input type="text" id="cargoDesc" placeholder="وصف الشحنة (اختياري)" class="inp">
+    <input type="number" id="weight" placeholder="الوزن التقريبي بالطن (اختياري)" class="inp">
+    <select id="vehicleType" class="inp" onchange="updateEstimate()">
+      <option value="light">🚐 نقل خفيف</option>
+      <option value="medium">🚚 نقل متوسط</option>
+      <option value="heavy">🚛 نقل ثقيل</option>
+    </select>
+    <select id="tripType" class="inp font-bold">
+      <option value="special">🚚 عربية مخصوصة للمشوار</option>
+      <option value="return">♻️ عربية راجعة في نفس الطريق (أرخص ومواعيد مرنة)</option>
+    </select>
+    <div class="bg-yellow-50 p-2 rounded-lg mb-2 border border-yellow-200">
+      <label class="text-xs font-bold text-gray-700 block mb-1">السعر اللي إنت عايزه (اختياري):</label>
+      <input type="number" id="customPrice" placeholder="سيبها فاضية للسعر التلقائي" class="inp !mb-0 text-green-700 font-bold">
+    </div>
+    <div class="flex gap-2">
+      <button id="btnPick" onclick="setPickMode('pickup')" class="flex-1 py-2 rounded-lg text-sm font-bold">📍 حدد التحميل</button>
+      <button id="btnDrop" onclick="setPickMode('dropoff')" class="flex-1 py-2 rounded-lg text-sm font-bold">🏁 حدد التسليم</button>
+    </div>
+    <div id="map"></div>
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-2">
+      <label for="shipmentPapers" class="text-sm font-bold text-blue-900 block mb-1">📎 أوراق الشحنة (اختياري)</label>
+      <p class="text-xs text-gray-600 mb-2">ارفع الفاتورة أو إذن التحميل أو أي تصريح/ورق رسمي للشحنة. صور أو PDF، لحد 6 ملفات وكل ملف 10 ميجا. هتتحفظ في حسابك وأرشيف الإدارة، والسائق المعيّن يقدر يشوفها.</p>
+      <input type="file" id="shipmentPapers" class="inp !mb-0 bg-white" accept="image/*,.pdf,application/pdf" multiple>
+    </div>
+    <p class="text-sm font-bold text-center text-green-700 mb-2" id="estimate">اختار نقطة التحميل ثم التسليم</p>
+    <button onclick="createOrder()" id="orderBtn" class="w-full bg-yellow-500 font-bold p-3 rounded-lg">تأكيد الطلب</button>
+  </div>
+  <h3 class="font-bold text-lg mb-2 mt-6">شحناتي</h3>
+  <div id="clientOrders"></div>
+</div>
+
+<!-- السائق -->
+<div id="driverScreen" class="hide">
+  <div class="hide bg-gray-900 text-white p-5 rounded-2xl mb-4 flex justify-between items-center">
+    <div>
+      <p class="text-gray-400 text-sm">رصيد المحفظة</p>
+      <p class="text-2xl font-bold text-yellow-500" id="driverWallet">0</p>
+    </div>
+  </div>
+  <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 mb-4 text-center">
+    <p class="text-sm font-bold text-gray-800 mb-2">عايز تعرف بالطلبات الجديدة أول ما تنزل؟</p>
+    <button onclick="openDriverTelegram()" class="w-full bg-blue-600 text-white font-black p-3 rounded-xl">📲 فعّل إشعارات تليجرام</button>
+    <p class="text-xs text-gray-500 mt-2">هتفتح تليجرام وتدخل جروب السواقين، وكل طلب جديد هيوصلك هناك.</p>
+  </div>
+  <div id="driverDocs"></div>
+  <h3 class="font-bold text-lg mb-2 mt-6">رحلاتي الحالية</h3>
+  <div id="driverMyOrders"></div>
+  <h3 class="font-bold text-lg mb-2 mt-6">طلبات متاحة</h3>
+  <div id="driverPendingOrders" class="pb-10"></div>
+</div>
+
+<!-- الأدمن -->
+<div id="adminScreen" class="hide">
+  <div class="bg-gray-900 p-5 rounded-2xl mb-4 text-center">
+    <h2 class="text-2xl font-bold text-yellow-500">لوحة تحكم الإدارة 🛡️</h2>
+    <div class="flex justify-center gap-2 mt-2">
+      <button onclick="loadAdminData();loadAdminDocuments()" class="bg-gray-700 text-white text-xs px-3 py-1 rounded">🔄 تحديث</button>
+      <button id="notifBtn" onclick="requestNotificationPermission()" class="bg-blue-600 text-white text-xs px-3 py-1 rounded">🔔 تفعيل إشعارات المتصفح</button>
+    </div>
+  </div>
+
+  <!-- قسم الإحصائيات -->
+  <h3 class="font-bold text-lg mb-2">إحصائيات التطبيق 📊 (اضغط للفلترة)</h3>
+  <div id="adminStats" class="grid grid-cols-2 gap-2 mb-6"></div>
+
+  <!-- سجل كل الطلبات -->
+  <h3 class="font-bold text-lg mb-2 mt-6" id="ordersLogTitle">سجل الطلبات 📜</h3>
+  <div id="adminAllOrders" class="mb-6 max-h-96 overflow-y-auto border p-2 rounded-xl bg-gray-50"></div>
+
+  <h3 class="font-bold text-lg mb-2 mt-6">تتبع الشحنات النشطة 📍</h3>
+  <div id="adminLiveTracking" class="mb-6"></div>
+
+  <h3 class="font-bold text-lg mb-2 mt-6">أرشيف المستندات 🗂️</h3>
+  <p class="text-xs text-gray-500 mb-2">مستندات السواقين وأوراق الشحنات الخاصة. الروابط مؤقتة وبتتفتح للإدارة بس.</p>
+  <div id="adminDocuments" class="mb-6 max-h-96 overflow-y-auto border p-2 rounded-xl bg-gray-50"><p class="text-sm text-gray-500">جاري تحميل المستندات…</p></div>
+
+  <h3 class="font-bold text-lg mb-2">إدارة المستخدمين</h3>
+  <div id="adminUsersList" class="mb-6"></div>
+</div>
+</main>
+
+<script>
+if(typeof L==='undefined'||typeof supabase==='undefined'){
+  document.body.innerHTML='<div style="text-align:center;padding:40px"><h2>تعذر تحميل المكتبات</h2></div>';
+  throw new Error('Libraries failed to load');
+}
+
+const SUPABASE_URL='https://jzcwocvkqbuhpactazus.supabase.co';
+const SUPABASE_KEY='sb_publishable_ndfcyfS3Mz90d5_E-LQnbg_FW-cyLsJ';
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const APP_COMMISSION_PERCENT = 0.05; 
+const WALLET_ENABLED=false;
+const WHATSAPP='201008781263';
+const DOC_BUCKET='documents';
+const DOC_MAX_BYTES=10*1024*1024;
+const DRIVER_DOC_TYPES={national_id:'صورة البطاقة',driving_license:'رخصة القيادة',vehicle_license:'رخصة العربية'};
+const POLL_MS=10000;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>Number(n||0).toLocaleString('ar-EG')+' ج.م';
+async function rpc(fn,args){const{data,error}=await db.rpc(fn,args||{});if(error)throw error;return data;}
+
+const TILE='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const truckIcon=L.divIcon({className:'truck',html:'🚚',iconSize:[30,30],iconAnchor:[15,15]});
+const STATUS={pending:'انتظار',accepted:'تم القبول',picked_up:'جاري النقل',delivered:'تم التسليم',cancelled:'ملغي'};
+function tripTypeBadge(o){ if(!o || !o.trip_type) return ''; return o.trip_type==='return' ? '<span class="text-xs font-bold text-green-700">♻️ عربية راجعة في نفس الطريق</span>' : '<span class="text-xs font-bold text-blue-700">🚚 عربية مخصوصة</span>'; }
+
+let me=null,authMode='login',pollTimer=null,sound=false,knownPending=[];
+let live={},known={},mainChannel=null,debounce=null;
+let isAdminLogin = false;
+// دخول الإدارة مخفي عن المستخدمين العاديين؛ يظهر فقط برابط خاص ?admin=1 أو #admin
+const adminEntryAllowed = new URLSearchParams(window.location.search).get('admin') === '1'
+  || window.location.hash === '#admin'
+  || window.location.hash.startsWith('#admin&')
+  || window.location.hash.startsWith('#admin?');
+let isPasswordRecovery = /(?:^|[#&?])type=recovery(?:&|$)/.test(window.location.hash + window.location.search);
+let watchId = null; 
+let lastLocationUpdate = 0; 
+let currentAdminFilter = 'all'; 
+
+let driverMarkers = {}; 
+
+// === الإشعارات ===
+function requestNotificationPermission() {
+  if (!("Notification" in window)) {
+    alert("متصفحك لا يدعم الإشعارات.");
+    return;
+  }
+  Notification.requestPermission().then(permission => {
+    if (permission === "granted") {
+      alert("تم تفعيل إشعارات المتصفح بنجاح! هتصلك تنبيهات بالطلبات الجديدة.");
+      $('notifBtn').innerText = "✅ الإشعارات مفعلة";
+      $('notifBtn').classList.replace('bg-blue-600', 'bg-green-600');
+      new Notification("تطبيق مسار", { body: "الإشعارات تعمل الآن بشكل ممتاز!" });
+    } else {
+      alert("لم يتم تفعيل الإشعارات. يمكنك تفعيلها من إعدادات المتصفح.");
+    }
+  });
+}
+
+let audioCtx;
+function playBeep() {
+    try {
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(800, audioCtx.currentTime); 
+        gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.2); 
+    } catch(e) { console.log('Audio blocked', e); }
+}
+
+function showToast(title, message) {
+    playBeep();
+    if (Notification.permission === "granted") {
+        new Notification(title, { body: message });
+    }
+    const container = $('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerHTML = `
+        <div>
+            <p class="font-bold text-yellow-500 text-sm">${esc(title)}</p>
+            <p class="text-xs mt-1">${esc(message)}</p>
+        </div>
+        <span class="toast-close" onclick="this.parentElement.remove()">×</span>
+    `;
+    container.appendChild(toast);
+    setTimeout(() => { if(toast.parentElement) toast.remove(); }, 6000);
+}
+
+function showLoader() { document.getElementById('loader').classList.remove('hide'); }
+function hideLoader() { document.getElementById('loader').classList.add('hide'); }
+
+function toggleAdminLogin() {
+  if (!adminEntryAllowed) { isAdminLogin = false; return; }
+  isAdminLogin = !isAdminLogin;
+  if (isAdminLogin) {
+    $('adminEmailField').classList.remove('hide');
+    $('userPhoneField').classList.add('hide');
+    $('adminToggleBtn').innerText = "العودة لدخول المستخدمين";
+    setAuthMode('login');
+  } else {
+    $('adminEmailField').classList.add('hide');
+    $('userPhoneField').classList.remove('hide');
+    $('adminToggleBtn').innerText = "دخول الإدارة (لصاحب التطبيق)";
+  }
+}
+
+function setAuthMode(m){
+  authMode=m;
+  $('regFields').classList.toggle('hide',m!=='register');
+  $('forgotPwWrap').classList.toggle('hide',m!=='login' || isPasswordRecovery);
+  // لينك دخول الإدارة بيظهر في شاشة الدخول بس، وبيختفي لما تكون أصلاً في وضع الإدارة
+  const adminEntryWrap=$('adminEntryWrap');
+  if(adminEntryWrap) adminEntryWrap.classList.toggle('hide',m!=='login' || adminEntryAllowed);
+  $('authBtn').innerText=m==='login'?'دخول':'إنشاء حساب';
+  $('tabLogin').className='flex-1 py-2 rounded-lg font-bold '+(m==='login'?'bg-white shadow':'');
+  $('tabReg').className='flex-1 py-2 rounded-lg font-bold '+(m==='register'?'bg-white shadow':'');
+}
+
+function openAuth(mode, role){
+  if(isAdminLogin) toggleAdminLogin();
+  showScreen('authScreen');
+  setAuthMode(mode || 'login');
+  if(mode === 'register' && role){
+    $('role').value = role;
+    $('driverFields').classList.toggle('hide', role !== 'driver');
+  }
+}
+
+async function geocodeEgypt(address){
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address + ' مصر')}&limit=1`);
+  const data = await res.json();
+  if(!data || !data.length) throw new Error('مش قادر أحدد العنوان، اكتبه بشكل أوضح أو ابعته واتساب.');
+  return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+}
+
+async function guestEstimate(){
+  const pickup = $('guestPickup').value.trim();
+  const dropoff = $('guestDropoff').value.trim();
+  const result = $('guestEstimateResult');
+  const btn = $('guestEstimateBtn');
+  if(!pickup || !dropoff){ result.innerText = 'اكتب مكان التحميل ومكان التسليم الأول.'; return; }
+  btn.disabled = true;
+  btn.innerText = 'جاري حساب السعر...';
+  result.innerText = '';
+  try{
+    const from = await geocodeEgypt(pickup);
+    const to = await geocodeEgypt(dropoff);
+    const price = await rpc('estimate_price', {a1:from[0], o1:from[1], a2:to[0], o2:to[1], v:$('guestVehicle').value});
+    result.innerText = 'السعر التقديري: ' + money(price);
+  }catch(e){
+    result.innerText = 'مش قادر أحسب السعر من العناوين دي. ابعت التفاصيل واتساب وهنأكد لك السعر.';
+  }finally{
+    btn.disabled = false;
+    btn.innerText = 'احسب السعر التقديري';
+  }
+}
+
+function guestWhatsAppQuote(){
+  const pickup = $('guestPickup').value.trim();
+  const dropoff = $('guestDropoff').value.trim();
+  const cargo = $('guestCargo').value;
+  const vehicle = $('guestVehicle').selectedOptions[0].textContent.trim();
+  const estimate = $('guestEstimateResult').innerText.trim();
+  const lines = [
+    'مرحباً، عندي شحنة وعايز أعرف سعر نقلها مع مسار.',
+    pickup ? 'التحميل من: ' + pickup : '',
+    dropoff ? 'التسليم في: ' + dropoff : '',
+    'نوع الشحنة: ' + cargo,
+    'نوع العربية: ' + vehicle,
+    estimate
+  ].filter(Boolean);
+  window.open('https://wa.me/201008781263?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+async function forgotPassword(){
+  if(!isAdminLogin){
+    // حسابات العملاء والسواقين بتتسجل برقم الموبايل من غير إيميل حقيقي،
+    // فاسترجاع الباسورد بالإيميل مش هيوصلهم؛ الإدارة تعيد تعيينه يدويًا.
+    if(confirm('حسابك متسجل برقم الموبايل ومفيش إيميل مرتبط بيه، فمش هنقدر نبعتلك لينك استرجاع. تحب تتواصل مع الإدارة واتساب عشان تعيد تعيين الباسورد؟')){
+      window.open('https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('مرحباً، نسيت كلمة مرور حسابي في تطبيق مسار وعايز أعيد تعيينها.'), '_blank');
+    }
+    return;
+  }
+  const email = $('adminEmail').value.trim();
+  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    alert('اكتب إيميل الإدارة الأول، وبعدين اضغط «نسيت كلمة المرور؟»');
+    $('adminEmail').focus();
+    return;
+  }
+  const btn = $('forgotPwBtn');
+  btn.disabled = true;
+  showLoader();
+  try{
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      // ?admin=1 عشان بعد تعيين الباسورد الجديد يفضل وضع دخول الإدارة ظاهرًا لصاحب التطبيق
+      redirectTo: window.location.origin + window.location.pathname + '?admin=1'
+    });
+    if(error) throw error;
+    alert('لو الإيميل ده مسجل عندنا، هيوصلك لينك استرجاع كلمة المرور على الإيميل. افتح اللينك واكتب باسورد جديد.');
+  }catch(e){
+    alert('تعذر إرسال لينك الاسترجاع دلوقتي. حاول تاني بعد شوية.');
+  }finally{
+    hideLoader();
+    btn.disabled = false;
+  }
+}
+
+function showRecoveryPanel(){
+  isPasswordRecovery = true;
+  showScreen('authScreen');
+  $('recoveryPanel').classList.remove('hide');
+  $('forgotPwWrap').classList.add('hide');
+  $('recoveryPassword').focus();
+}
+
+async function saveRecoveredPassword(){
+  const pw = $('recoveryPassword').value;
+  const pw2 = $('recoveryPasswordConfirm').value;
+  if(pw.length < 6){ alert('الباسورد لازم يكون 6 أحرف أو أرقام على الأقل.'); return; }
+  if(pw !== pw2){ alert('كلمتا المرور مش زي بعض، اكتبهما تاني.'); return; }
+  const btn = $('recoverySaveBtn');
+  btn.disabled = true;
+  showLoader();
+  try{
+    const { error } = await db.auth.updateUser({ password: pw });
+    if(error) throw error;
+    isPasswordRecovery = false;
+    $('recoveryPanel').classList.add('hide');
+    $('recoveryPassword').value = '';
+    $('recoveryPasswordConfirm').value = '';
+    await db.auth.signOut();
+    // شيل توكن الاسترجاع من الرابط عشان ما يفضلش في شريط العنوان،
+    // وخلّي ?admin=1 عشان وضع دخول الإدارة يفضل ظاهرًا لصاحب التطبيق
+    history.replaceState(null, '', window.location.origin + window.location.pathname + (adminEntryAllowed ? '?admin=1' : ''));
+    setAuthMode('login');
+    if (adminEntryAllowed && !isAdminLogin) toggleAdminLogin();
+    alert('تم حفظ كلمة المرور الجديدة بنجاح. ادخل بيها دلوقتي.');
+  }catch(e){
+    alert('تعذر حفظ كلمة المرور الجديدة. ممكن لينك الاسترجاع يكون انتهى، اطلب لينك جديد من «نسيت كلمة المرور؟».');
+  }finally{
+    hideLoader();
+    btn.disabled = false;
+  }
+}
+
+async function handleAuth(){
+  const password=$('password').value;
+  const btn=$('authBtn');btn.disabled=true;
+  showLoader(); 
+
+  try{
+    if(!password) throw new Error('اكتب الباسورد');
+    
+    let emailToUse = '', phone = '';
+
+    if (isAdminLogin) {
+      emailToUse = $('adminEmail').value.trim();
+    } else {
+      phone = $('phoneInput').value.trim();
+      if(!phone) throw new Error('اكتب رقم الموبايل');
+      if(phone.length < 11) throw new Error('رقم الموبايل لازم يكون 11 رقم');
+      emailToUse = `${phone}@masar.app`;
+    }
+
+    if(authMode==='login'){
+      const{data,error}=await db.auth.signInWithPassword({email:emailToUse,password});
+      if(error)throw new Error('البيانات غير صحيحة');
+      await loadApp(data.user);
+    }else{
+      const full_name=$('name').value.trim(),role=$('role').value;
+      const vehicle_type=$('vehicle').value.trim(),plate_number=$('plate').value.trim();
+      
+      if(password.length<6)throw new Error('الباسورد لازم 6 أحرف');
+      if(full_name.length<3)throw new Error('اكتب الاسم');
+      
+      if(role==='driver'){
+        if(!vehicle_type) throw new Error('اكتب نوع العربية');
+        const plate_clean = plate_number.replace(/\s+/g, ' ').trim(); 
+        const digitCount = (plate_clean.match(/[0-9٠-٩]/g) || []).length;
+        const letterCount = (plate_clean.match(/[a-zA-Zأ-يء]/g) || []).length;
+        if (digitCount < 3 || letterCount < 3) throw new Error('رقم اللوحة لازم 3 أرقام و3 حروف على الأقل');
+      }
+      
+      const{data,error}=await db.auth.signUp({
+        email: emailToUse, password: password,
+        options:{data:{ full_name, phone: phone, role, vehicle_type, plate_number }}
+      });
+      
+      if(error) {
+        if(error.message.includes('already registered')) throw new Error('رقم الموبايل متسجل قبل كده');
+        throw error;
+      }
+      if(data.session)await loadApp(data.user);
+      else{alert('تم إنشاء الحساب.');setAuthMode('login');}
+    }
+  }catch(e){
+    alert(e.message);
+  } finally {
+    hideLoader(); 
+    btn.disabled=false;
+  }
+}
+
+async function loadApp(user){
+  if(!user)return showScreen('authScreen');
+  const{data,error}=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();
+  
+  if(error || !data) {
+      alert('تعذر تحميل الحساب');
+      await db.auth.signOut();
+      return showScreen('authScreen');
+  }
+
+  // 1. لو المستخدم أدمن، يدخل فوراً من غير أي شروط تانية
+  if(data.role === 'admin') {
+      me=data; 
+      $('logoutBtn').classList.remove('hide');
+      $('changePwBtn').classList.remove('hide');
+      showScreen('adminScreen');loadAdminData();loadAdminDocuments();
+      listenAdminNotifications(); 
+      if (Notification.permission === "granted") {
+        $('notifBtn').innerText = "✅ الإشعارات مفعلة";
+        $('notifBtn').classList.replace('bg-blue-600', 'bg-green-600');
+      }
+      return;
+  }
+
+  // 2. لو المستخدم عميل أو سائق، لازم يكون عنده رقم موبايل مسجل
+  if(!data.phone) {
+      alert('عذراً، يجب أن يكون لديك رقم موبايل مسجل لاستخدام التطبيق. يرجى التواصل مع الإدارة.');
+      await db.auth.signOut();
+      return showScreen('authScreen');
+  }
+
+  me=data; 
+  $('logoutBtn').classList.remove('hide');
+  $('changePwBtn').classList.remove('hide');
+  
+  if(me.role==='client'){
+    showScreen('clientScreen');paintWallet();
+    renderClientOrders();setTimeout(initClientMap,200);
+    listen(renderClientOrders,'client_id=eq.'+me.id);
+  }else if(me.role==='driver'){
+    if(!me.approved){showScreen('approvalScreen');renderDriverDocs('approvalDriverDocs');return;}
+    showScreen('driverScreen');paintWallet();renderDriverDocs('driverDocs');
+    renderDriverOrders();
+    clearInterval(pollTimer);pollTimer=setInterval(renderDriverOrders,POLL_MS);
+    startTrackingLocation(); 
+  }
+}
+
+// === دوال الحساب ===
+async function changePassword() {
+    const newPassword = prompt("اكتب الباسورد الجديد (6 حروف أو أرقام على الأقل):");
+    if (!newPassword) return; 
+    
+    if (newPassword.length < 6) {
+        alert("الباسورد لازم يكون 6 حروف أو أرقام على الأقل.");
+        return;
+    }
+
+    showLoader();
+    try {
+        const { data, error } = await db.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+        alert("تم تغيير الباسورد بنجاح! استخدم الباسورد الجديد في المرة القادمة.");
+    } catch (e) {
+        alert("حدث خطأ أثناء تغيير الباسورد: " + e.message);
+    } finally {
+        hideLoader();
+    }
+}
+
+function listenAdminNotifications() {
+    db.channel('admin_orders_notif')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, payload => {
+          const o = payload.new;
+          showToast('📦 طلب جديد!', `تم طلب شحنة ${o.cargo_type} بقيمة ${o.price} ج.م.`);
+          loadAdminData(); 
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, payload => {
+          const o = payload.new; const old = payload.old;
+          
+          if(old.driver_lat !== o.driver_lat) {
+             const containerId = `admin-map-${o.id}`;
+             if(driverMarkers[containerId] && o.driver_lat && o.driver_lng) {
+                driverMarkers[containerId].setLatLng([o.driver_lat, o.driver_lng]);
+             }
+          }
+
+          if(old.status !== o.status) {
+              if(o.status === 'delivered') showToast('✅ تم التسليم!', `تم تسليم شحنة بقيمة ${o.price} ج.م.`);
+              if(o.status === 'accepted') showToast('🚚 تم قبول طلب', `سائق قبل شحنة بقيمة ${o.price} ج.م.`);
+              loadAdminData();
+          }
+      })
+      .subscribe();
+
+    db.channel('admin_users_notif')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'profiles' }, payload => {
+          const u = payload.new;
+          const roleAr = u.role === 'driver' ? 'سائق' : u.role === 'client' ? 'عميل' : 'مستخدم';
+          showToast('👤 مستخدم جديد!', `تم تسجيل ${roleAr} جديد باسم: ${u.full_name}`);
+          loadAdminData(); 
+      })
+      .subscribe();
+}
+
+function sendLocationOnce() { if (!("geolocation" in navigator)) return; navigator.geolocation.getCurrentPosition(p => { lastLocationUpdate = Date.now(); updateDriverLocationInDB(p.coords.latitude, p.coords.longitude); }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }); }
+let wakeLock = null, locListenersBound = false;
+async function keepScreenAwake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} }
+function bindLocationResend() { if (locListenersBound) return; locListenersBound = true; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { sendLocationOnce(); keepScreenAwake(); } }); window.addEventListener("online", sendLocationOnce); window.addEventListener("focus", sendLocationOnce); }
+function startTrackingLocation() { sendLocationOnce(); keepScreenAwake(); bindLocationResend();
+  if ("geolocation" in navigator) {
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const now = Date.now();
+        if (now - lastLocationUpdate > 10000) { 
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          updateDriverLocationInDB(lat, lng);
+          lastLocationUpdate = now;
+        }
+      },
+      (error) => console.log("GPS Error: " + error.message),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
+    );
+  }
+}
+
+async function updateDriverLocationInDB(lat, lng) {
+  if(!me || me.role !== 'driver') return;
+  try { await rpc('set_driver_location', { p_lat: lat, p_lng: lng }); } catch(e) {}
+}
+
+function stopTrackingLocation() {
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+}
+
+async function refreshMe(){ const{data}=await db.from('profiles').select('*').eq('id',me.id).maybeSingle(); if(data){me=data;paintWallet();} }
+function paintWallet(){ if(me.role==='driver'){ $('driverWallet').innerText=money(me.wallet_balance); } }
+function showScreen(id){ if(id==='adminScreen' && !(me && me.role==='admin')) id='landingScreen'; ['landingScreen','authScreen','clientScreen','driverScreen','adminScreen','approvalScreen'].forEach(s=>$(s).classList.add('hide')); $(id).classList.remove('hide'); window.scrollTo({top:0,behavior:'smooth'}); }
+async function logout(){ stopTrackingLocation(); clearInterval(pollTimer); await db.auth.signOut();location.reload(); }
+
+function listen(rerender,filter){
+  if(mainChannel)db.removeChannel(mainChannel);
+  const cfg={event:'*',schema:'public',table:'orders'};if(filter)cfg.filter=filter;
+  mainChannel=db.channel('orders_'+me.id).on('postgres_changes',cfg,p=>{
+    const o=p.new; const old=p.old; if(!o||!o.id)return;
+    
+    if(p.eventType === 'UPDATE' && old.driver_lat !== o.driver_lat) {
+        const containerId = `client-map-${o.id}`;
+        if(driverMarkers[containerId] && o.driver_lat && o.driver_lng) {
+            driverMarkers[containerId].setLatLng([o.driver_lat, o.driver_lng]);
+        }
+    }
+
+    if(known[o.id]!==o.status || known[o.id+'_neg']!==o.negotiation_status){
+      clearTimeout(debounce);debounce=setTimeout(()=>{
+        known[o.id]=o.status; known[o.id+'_neg']=o.negotiation_status;
+        rerender();
+      },400);
+    }
+  }).subscribe();
+}
+
+// === دوال الخريطة والمسار ===
+let map=null,mk={pickup:null,dropoff:null},pos={pickup:null,dropoff:null},pickMode='pickup';
+let routeControls = {}; 
+
+function clearAllMaps() {
+  for (let key in routeControls) {
+    if (routeControls[key]) {
+      routeControls[key].remove(); 
+      delete routeControls[key];
+    }
+  }
+  driverMarkers = {}; 
+  live = {}; 
+}
+
+function initClientMap(){
+  if(map){map.remove();map=null;}
+  mk={pickup:null,dropoff:null};pos={pickup:null,dropoff:null};
+  map=L.map('map').setView([30.0444,31.2357],11);
+  L.tileLayer(TILE,{attribution:'© OpenStreetMap'}).addTo(map);
+  map.on('click',e=>{
+    const k=pickMode;pos[k]=[e.latlng.lat,e.latlng.lng];
+    if(mk[k])mk[k].setLatLng(e.latlng);
+    else mk[k]=L.marker(e.latlng,{draggable:true}).addTo(map);
+    mk[k].on('dragend',ev=>{pos[k]=[ev.target.getLatLng().lat,ev.target.getLatLng().lng];updateEstimate();});
+    if(k==='pickup'&&!pos.dropoff)setPickMode('dropoff');
+    updateEstimate();
+  });
+  setPickMode('pickup');
+}
+function setPickMode(m){ pickMode=m; $('btnPick').className='flex-1 py-2 rounded-lg text-sm font-bold '+(m==='pickup'?'bg-yellow-500':'bg-gray-100'); $('btnDrop').className='flex-1 py-2 rounded-lg text-sm font-bold '+(m==='dropoff'?'bg-yellow-500':'bg-gray-100'); }
+
+async function updateEstimate(){
+  if(!pos.pickup||!pos.dropoff){$('estimate').innerText='اختار النقاط على الخريطة';return;}
+  try{ const p=await rpc('estimate_price',{a1:pos.pickup[0],o1:pos.pickup[1],a2:pos.dropoff[0],o2:pos.dropoff[1],v:$('vehicleType').value}); $('estimate').innerText='السعر التقديري: '+money(p); }catch(e){$('estimate').innerText='';}
+}
+
+async function searchAddress(type) {
+  const address = $(type).value.trim(); if(!address) return alert('اكتب العنوان');
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address + ' مصر')}&limit=1`);
+    const data = await res.json();
+    if(data && data.length > 0) {
+      const lat = parseFloat(data[0].lat); const lng = parseFloat(data[0].lon);
+      pos[type] = [lat, lng];
+      if(mk[type]) mk[type].setLatLng([lat, lng]);
+      else mk[type] = L.marker([lat, lng], {draggable:true}).addTo(map);
+      map.setView([lat, lng], 14); updateEstimate();
+    } else { alert('ملقيتش العنوان'); }
+  } catch(e) { alert('خطأ في البحث'); }
+}
+
+function drawRouteMap(containerId, lat1, lng1, lat2, lng2, driverLat=null, driverLng=null) {
+  const el = $(containerId);
+  if(!el) return;
+
+  if (routeControls[containerId]) {
+    if (driverLat && driverLng) {
+      if (driverMarkers[containerId]) {
+        driverMarkers[containerId].setLatLng([driverLat, driverLng]);
+      } else {
+        driverMarkers[containerId] = L.marker([driverLat, driverLng], {icon: truckIcon}).addTo(routeControls[containerId]._map).bindPopup('السائق');
+      }
+    }
+    return;
+  }
+
+  const m = L.map(el).setView([lat1, lng1], 11);
+  L.tileLayer(TILE,{attribution:'© OpenStreetMap'}).addTo(m);
+  L.marker([lat1, lng1]).addTo(m).bindPopup('التحميل');
+  L.marker([lat2, lng2]).addTo(m).bindPopup('التسليم');
+  
+  if(driverLat && driverLng) { 
+    driverMarkers[containerId] = L.marker([driverLat, driverLng], {icon: truckIcon}).addTo(m).bindPopup('السائق');
+    m.setView([driverLat, driverLng], 13); 
+  }
+
+  const routingControl = L.Routing.control({
+    waypoints: [L.latLng(lat1, lng1), L.latLng(lat2, lng2)],
+    routeWhileDragging: false, addWaypoints: false, fitSelectedRoutes: true, show: false, 
+    lineOptions: { styles: [{color: '#eab308', weight: 5}] } 
+  }).on('routesfound', function(e) {
+    const routes = e.routes; const summary = routes[0].summary;
+    const distKm = (summary.totalDistance / 1000).toFixed(1); 
+    const timeMin = Math.round(summary.totalTime / 60); 
+    if($(containerId.replace('-map','-info'))) {
+       $(containerId.replace('-map','-info')).innerHTML = `المسافة: <span class="text-blue-600 font-bold">${distKm} كم</span> | الوقت المتوقع: <span class="text-green-600 font-bold">${timeMin} دقيقة</span>`;
+    }
+  }).addTo(m);
+
+  routeControls[containerId] = routingControl;
+  live[containerId] = { map: m, marker: null }; 
+}
+
+
+// === مستندات السواقين وأوراق الشحنات ===
+function docErrorMessage(e){
+  const msg=String((e&&e.message)||e||'');
+  if(/bucket not found|relation .* does not exist|Could not find the table|schema cache/i.test(msg)) return 'أرشيف المستندات لسه محتاج تفعيل من الإدارة في Supabase. ابعت المستندات واتساب للإدارة مؤقتًا.';
+  if(/row-level security|permission|not authorized|unauthorized/i.test(msg)) return 'مش مسموح برفع أو فتح المستند ده من الحساب الحالي. اتأكد إنك داخل بحسابك، أو ابعته واتساب للإدارة.';
+  return msg || 'حصل خطأ أثناء التعامل مع المستند.';
+}
+function validateDocFile(file){
+  if(!file) throw new Error('اختار ملف الأول');
+  const okType=/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/i.test(file.type||'') || /\.(jpe?g|png|webp|heic|heif|pdf)$/i.test(file.name||'');
+  if(!okType) throw new Error('الملف لازم يكون صورة أو PDF: '+file.name);
+  if(file.size>DOC_MAX_BYTES) throw new Error('الملف أكبر من 10 ميجا: '+file.name);
+}
+function docExtension(file){
+  const m=String(file.name||'').toLowerCase().match(/\.(jpe?g|png|webp|heic|heif|pdf)$/);
+  if(m) return m[1].replace('jpeg','jpg');
+  return (file.type==='application/pdf')?'pdf':'jpg';
+}
+async function uploadDocumentFile(file,category,docType,orderId){
+  if(!me) throw new Error('سجل دخول الأول');
+  validateDocFile(file);
+  const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,9);
+  const path=`${me.id}/${category}/${orderId||'profile'}/${docType}-${stamp}.${docExtension(file)}`;
+  const {error:upErr}=await db.storage.from(DOC_BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
+  if(upErr) throw upErr;
+  const table=category==='driver'?'driver_documents':'shipment_documents';
+  const row=category==='driver'
+    ? {user_id:me.id,doc_type:docType,file_path:path,file_name:file.name,mime_type:file.type||null,file_size:file.size}
+    : {order_id:orderId,client_id:me.id,doc_type:docType,file_path:path,file_name:file.name,mime_type:file.type||null,file_size:file.size};
+  const {data,error}=await db.from(table).insert(row).select('*').single();
+  if(error){
+    try{await db.storage.from(DOC_BUCKET).remove([path]);}catch(_){}
+    throw error;
+  }
+  return data;
+}
+async function openDocument(path){
+  try{
+    const {data,error}=await db.storage.from(DOC_BUCKET).createSignedUrl(path,3600);
+    if(error) throw error;
+    window.open(data.signedUrl,'_blank','noopener');
+  }catch(e){alert(docErrorMessage(e));}
+}
+function documentButtons(docs){
+  return (docs||[]).map(d=>`<button type="button" onclick="openDocument('${esc(d.file_path)}')" class="text-xs bg-gray-800 text-white px-2 py-1 rounded font-bold">📄 ${esc(d.file_name||'فتح المستند')}</button>`).join(' ');
+}
+async function renderDriverDocs(containerId){
+  const box=$(containerId); if(!box||!me) return;
+  box.innerHTML=`<div class="card border-r-4 border-yellow-500"><h3 class="font-bold text-lg mb-1">🪪 مستندات السائق</h3><p class="text-xs text-gray-600 mb-3">ارفع صورة واضحة للبطاقة ورخصة القيادة ورخصة العربية. دي مستندات خاصة، الإدارة بس اللي تقدر تفتحها، وتقدر تستبدل أي مستند برفع نسخة أحدث.</p><div id="${containerId}List" class="text-sm text-gray-500">جاري تحميل المستندات…</div></div>`;
+  let docs=[];
+  try{
+    const {data,error}=await db.from('driver_documents').select('*').eq('user_id',me.id).order('created_at',{ascending:false});
+    if(error) throw error;
+    docs=data||[];
+  }catch(e){
+    const list=$(containerId+'List'); if(list) list.innerHTML=`<p class="text-red-600 text-xs mb-3">${esc(docErrorMessage(e))}</p>`+driverDocUploadRows(containerId,{});
+    return;
+  }
+  const latest={}; docs.forEach(d=>{if(!latest[d.doc_type])latest[d.doc_type]=d;});
+  const list=$(containerId+'List'); if(list) list.innerHTML=driverDocUploadRows(containerId,latest);
+}
+function driverDocUploadRows(containerId,latest){
+  return Object.entries(DRIVER_DOC_TYPES).map(([type,label])=>{
+    const d=latest[type];
+    const inputId=`${containerId}-${type}`;
+    return `<div class="border rounded-lg p-3 mb-2 bg-gray-50">
+      <div class="flex justify-between items-center gap-2 mb-2"><b class="text-sm">${label}</b><span class="text-xs font-bold ${d?'text-green-700':'text-red-600'}">${d?'✅ مرفوع':'لسه ما اترفعش'}</span></div>
+      ${d?`<p class="text-xs text-gray-500 mb-2">آخر رفع: ${new Date(d.created_at).toLocaleString('ar-EG')}</p><div class="mb-2">${documentButtons([d])}</div>`:''}
+      <input type="file" id="${inputId}" class="inp !mb-2 bg-white" accept="image/*,.pdf,application/pdf">
+      <button type="button" onclick="uploadDriverDocument('${type}','${inputId}','${containerId}')" class="w-full bg-yellow-500 font-bold py-2 rounded-lg text-sm">${d?'استبدال المستند':'رفع المستند'}</button>
+    </div>`;
+  }).join('');
+}
+async function uploadDriverDocument(docType,inputId,containerId){
+  const input=$(inputId); const file=input&&input.files&&input.files[0];
+  if(!file) return alert('اختار صورة أو PDF الأول');
+  showLoader();
+  try{
+    await uploadDocumentFile(file,'driver',docType,null);
+    alert('تم رفع '+DRIVER_DOC_TYPES[docType]+' وحفظه في حسابك.');
+    await renderDriverDocs(containerId);
+  }catch(e){alert(docErrorMessage(e));}
+  finally{hideLoader();}
+}
+async function uploadShipmentPapers(orderId,files){
+  const list=Array.from(files||[]);
+  if(list.length>6) throw new Error('الحد الأقصى 6 ملفات للشحنة');
+  list.forEach(validateDocFile);
+  const uploaded=[];
+  for(const file of list) uploaded.push(await uploadDocumentFile(file,'shipment','shipment_paper',orderId));
+  return uploaded;
+}
+async function uploadOrderPapers(orderId,inputId){
+  const input=$(inputId); const files=input&&input.files;
+  if(!files||!files.length) return alert('اختار أوراق الشحنة الأول');
+  showLoader();
+  try{
+    await uploadShipmentPapers(orderId,files);
+    alert('تم رفع أوراق الشحنة وحفظها في حسابك وأرشيف الإدارة.');
+    if(me&&me.role==='client') renderClientOrders();
+  }catch(e){alert(docErrorMessage(e));}
+  finally{hideLoader();}
+}
+async function fetchShipmentDocuments(orderIds){
+  const grouped={};
+  if(!orderIds||!orderIds.length) return grouped;
+  try{
+    const {data,error}=await db.from('shipment_documents').select('*').in('order_id',orderIds).order('created_at',{ascending:false});
+    if(error) throw error;
+    (data||[]).forEach(d=>{(grouped[d.order_id]=grouped[d.order_id]||[]).push(d);});
+  }catch(e){console.warn('Shipment documents unavailable',e);}
+  return grouped;
+}
+function shipmentPapersBox(orderId,docs,allowUpload){
+  const inputId='orderPapers-'+orderId;
+  return `<div class="mt-3 bg-blue-50 border border-blue-200 rounded-lg p-3">
+    <p class="text-sm font-bold text-blue-900 mb-1">📎 أوراق الشحنة ${docs&&docs.length?`(${docs.length})`:''}</p>
+    ${docs&&docs.length?`<div class="flex flex-wrap gap-1 mb-2">${documentButtons(docs)}</div>`:'<p class="text-xs text-gray-600 mb-2">لسه مفيش فاتورة أو أوراق مرفوعة للشحنة دي.</p>'}
+    ${allowUpload?`<input type="file" id="${inputId}" class="inp !mb-2 bg-white" accept="image/*,.pdf,application/pdf" multiple><button type="button" onclick="uploadOrderPapers('${esc(orderId)}','${inputId}')" class="w-full bg-blue-600 text-white font-bold py-2 rounded-lg text-sm">رفع أوراق الشحنة</button>`:''}
+  </div>`;
+}
+async function loadAdminDocuments(){
+  if(!me || me.role!=='admin') return;
+  const box=$('adminDocuments'); if(!box) return;
+  try{
+    const [driverRes,shipmentRes]=await Promise.all([
+      db.from('driver_documents').select('*, driver:profiles!driver_documents_user_id_fkey(full_name,phone,vehicle_type,plate_number)').order('created_at',{ascending:false}).limit(200),
+      db.from('shipment_documents').select('*, client:profiles!shipment_documents_client_id_fkey(full_name,phone), order:orders!shipment_documents_order_id_fkey(cargo_type,pickup_address,dropoff_address,status)').order('created_at',{ascending:false}).limit(200)
+    ]);
+    if(driverRes.error) throw driverRes.error;
+    if(shipmentRes.error) throw shipmentRes.error;
+    const driverDocs=driverRes.data||[], shipmentDocs=shipmentRes.data||[];
+    let html=`<h4 class="font-bold text-sm mb-2">مستندات السواقين (${driverDocs.length})</h4>`;
+    html+=driverDocs.map(d=>`<div class="card mb-2 text-sm border-r-4 border-yellow-500"><p><b>${esc((d.driver&&d.driver.full_name)||'سائق')}</b> ${d.driver&&d.driver.phone?'('+esc(d.driver.phone)+')':''}</p><p class="text-xs text-gray-600">${esc(DRIVER_DOC_TYPES[d.doc_type]||d.doc_type)}${d.driver&&d.driver.vehicle_type?' • '+esc(d.driver.vehicle_type):''}${d.driver&&d.driver.plate_number?' • لوحة '+esc(d.driver.plate_number):''}</p><p class="text-xs text-gray-400 mb-2">${new Date(d.created_at).toLocaleString('ar-EG')}</p>${documentButtons([d])}</div>`).join('')||'<p class="text-sm text-gray-500 mb-4">لا توجد مستندات سواقين مرفوعة</p>';
+    html+=`<h4 class="font-bold text-sm mb-2 mt-5">أوراق الشحنات (${shipmentDocs.length})</h4>`;
+    html+=shipmentDocs.map(d=>`<div class="card mb-2 text-sm border-r-4 border-blue-500"><p><b>${esc((d.order&&d.order.cargo_type)||'شحنة')}</b> ${d.order?'• '+esc(STATUS[d.order.status]||d.order.status):''}</p><p class="text-xs text-gray-600">العميل: ${esc((d.client&&d.client.full_name)||'غير معروف')} ${d.client&&d.client.phone?'('+esc(d.client.phone)+')':''}</p>${d.order?`<p class="text-xs text-gray-600">📍 ${esc(d.order.pickup_address)}<br>🏁 ${esc(d.order.dropoff_address)}</p>`:''}<p class="text-xs text-gray-400 mb-2">${new Date(d.created_at).toLocaleString('ar-EG')}</p>${documentButtons([d])}</div>`).join('')||'<p class="text-sm text-gray-500">لا توجد أوراق شحنات مرفوعة</p>';
+    box.innerHTML=html;
+  }catch(e){
+    box.innerHTML=`<p class="text-sm text-red-600 font-bold">${esc(docErrorMessage(e))}</p><p class="text-xs text-gray-500 mt-1">شغّل ملف supabase-documents.sql مرة واحدة في Supabase SQL Editor لتفعيل الأرشيف الخاص.</p>`;
+  }
+}
+
+async function createOrder(){
+  const pickup=$('pickup').value.trim(),dropoff=$('dropoff').value.trim(),cargo=$('cargoType').value;
+  const weight=$('weight').value ? parseFloat($('weight').value) : 0;
+  const desc=$('cargoDesc').value.trim();
+  let finalPrice = $('customPrice').value ? parseFloat($('customPrice').value) : 0;
+  
+  if(finalPrice <= 0) {
+    if(!pos.pickup||!pos.dropoff) return alert('حدد على الخريطة');
+    try { finalPrice = await rpc('estimate_price',{a1:pos.pickup[0],o1:pos.pickup[1],a2:pos.dropoff[0],o2:pos.dropoff[1],v:$('vehicleType').value}); } catch(e) { return alert('خطأ في السعر'); }
+  }
+  if(!pickup||!dropoff || !pos.pickup||!pos.dropoff) return alert('ادخل العناوين وحدد الخريطة');
+  try{ const pf=$('shipmentPapers')&&$('shipmentPapers').files; if(pf&&pf.length>6) throw new Error('الحد الأقصى 6 ملفات للشحنة'); Array.from(pf||[]).forEach(validateDocFile); }catch(e){return alert(e.message);}
+  
+  const btn=$('orderBtn');btn.disabled=true;
+  try{
+    const newOrderId = await rpc('create_order',{p_pickup:pickup,p_dropoff:dropoff,p_plat:pos.pickup[0],p_plng:pos.pickup[1],
+      p_dlat:pos.dropoff[0],p_dlng:pos.dropoff[1],p_vehicle:$('vehicleType').value, p_cargo: cargo,
+      p_weight: weight, p_desc: desc, p_pay:'cash', p_price: finalPrice});
+    try { const tt = $('tripType') ? $('tripType').value : 'special'; if (newOrderId) await rpc('set_order_trip_type',{p_order_id:newOrderId,p_trip_type:tt}); } catch(e) {}
+    let papersNote='';
+    const paperFiles=$('shipmentPapers')&&$('shipmentPapers').files;
+    if(newOrderId&&paperFiles&&paperFiles.length){
+      try{ await uploadShipmentPapers(newOrderId,paperFiles); papersNote=' وتم رفع أوراق الشحنة وحفظها في حسابك.'; }
+      catch(e){ papersNote=' لكن أوراق الشحنة ما اترفعتش: '+docErrorMessage(e)+' تقدر ترفعها من كارت الشحنة أو تبعتها واتساب.'; }
+    }
+    alert('تم إرسال الطلب!'+papersNote);
+    $('pickup').value='';$('dropoff').value='';$('weight').value='';$('cargoDesc').value='';$('customPrice').value='';if($('shipmentPapers'))$('shipmentPapers').value='';
+    initClientMap();updateEstimate(); refreshMe();renderClientOrders();
+  }catch(e){alert(e.message);}
+  btn.disabled=false;
+}
+
+async function cancelOrder(id){ if(!confirm('إلغاء الطلب؟'))return; try{await rpc('cancel_order',{p_id:id});refreshMe();renderClientOrders();}catch(e){alert(e.message);} }
+async function submitRating(id,stars){ try{await rpc('rate_order',{p_id:id,p_stars:stars});alert('تم التقييم');renderClientOrders();}catch(e){alert(e.message);} }
+async function acceptOffer(id){ if(!confirm('هل توافق على سعر السائق؟'))return; try{await rpc('accept_driver_offer',{p_order_id:id});alert('تم القبول');renderClientOrders();}catch(e){alert(e.message);} }
+
+async function renderClientOrders(){
+  clearAllMaps(); 
+
+  const{data:orders}=await db.from('orders').select('*, driver:profiles!orders_driver_id_fkey(phone)').eq('client_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
+  const{data:secrets}=await db.from('order_secrets').select('order_id,otp_code');
+  const shipmentDocs=await fetchShipmentDocuments((orders||[]).map(o=>o.id));
+  const otps={};(secrets||[]).forEach(s=>otps[s.order_id]=s.otp_code);
+  
+  known={};
+  const list=orders||[];
+  $('clientOrders').innerHTML=list.map(o=>{
+    known[o.id]=o.status; known[o.id+'_neg']=o.negotiation_status;
+    const active = o.status==='accepted'||o.status==='picked_up';
+    const rating=o.status==='delivered'?(o.rating ?`<p class="text-sm text-yellow-600 font-bold mt-2">تقييمك: ${'★'.repeat(o.rating)}</p>`:`<div class="mt-3 bg-yellow-50 p-2 rounded-lg text-center"><p class="text-sm font-bold">قيّم السائق:</p><div class="flex justify-center gap-2" dir="ltr">${[1,2,3,4,5].map(s=>`<span class="star" onclick="submitRating('${esc(o.id)}',${s})">★</span>`).join('')}</div></div>`):'';
+    const otp=otps[o.id]?`<div class="mt-2 bg-red-50 border border-red-200 p-2 rounded-lg text-center"><p class="text-sm text-gray-600">كود التسليم:</p><p class="text-xl font-black text-red-600 tracking-widest">${esc(otps[o.id])}</p></div>`:'';
+    const cancel=(o.status==='pending'||o.status==='accepted')?`<button onclick="cancelOrder('${esc(o.id)}')" class="mt-2 w-full border border-red-300 text-red-600 py-1 rounded-lg text-sm">إلغاء الطلب</button>`:'';
+    
+    let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم بوابات: ${money(o.toll_fees)}</p>`;
+    let total = o.price + (o.toll_fees || 0);
+
+    let negotiationBox = '';
+    if (o.negotiation_status === 'offered' && o.status === 'pending') {
+      negotiationBox = `<div class="mt-2 bg-blue-50 border border-blue-200 p-2 rounded-lg text-center"><p class="text-sm font-bold text-blue-800 mb-1">السائق عرض: ${money(o.driver_offer)}</p><button onclick="acceptOffer('${o.id}')" class="w-full bg-blue-600 text-white font-bold py-1 rounded">✅ موافقة وتأكيد</button></div>`;
+    }
+
+    let mapBox = '';
+    if(active) {
+        mapBox = `
+        <div class="mt-3 border-t pt-2">
+          <p id="client-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
+          <div id="client-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+          <div id="client-loc-note-${o.id}" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>`;
+    }
+
+    let waBtn = '';
+    if(active && o.driver && o.driver.phone) {
+        const waLink = `https://wa.me/2${o.driver.phone}?text=${encodeURIComponent('مرحباً، أنا عميلك في تطبيق مسار بخصوص شحنة ' + o.cargo_type + ' من ' + o.pickup_address + ' إلى ' + o.dropoff_address)}`;
+        waBtn = `<a href="${waLink}" target="_blank" class="mt-2 w-full flex justify-center items-center gap-2 bg-green-500 text-white font-bold py-2 rounded-lg shadow hover:bg-green-600"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg> تواصل مع السائق واتساب</a>`;
+    }
+
+    return `<div class="card border-r-4 ${o.status==='pending'?'border-yellow-500':o.status==='delivered'?'border-green-500':o.status==='cancelled'?'border-gray-400':'border-blue-500'}">
+      <div class="flex justify-between"><span class="font-bold">${esc(o.cargo_type)}</span><span class="text-xs bg-gray-100 px-2 py-1 rounded">${STATUS[o.status]||esc(o.status)}</span></div>
+      <p class="text-sm mt-2 text-gray-600">📍 من: ${esc(o.pickup_address)}<br>🏁 إلى: ${esc(o.dropoff_address)}</p>
+      ${details} <p class="font-bold mt-2 text-lg">الإجمالي: ${money(total)}</p>
+      ${mapBox}
+      ${waBtn}
+      ${negotiationBox}
+      <p class="text-sm text-blue-700 font-bold mb-2 mt-2">الدفع: كاش</p>
+      ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],o.status!=='cancelled')}
+      ${otp}${rating}${cancel}
+    </div>`;
+  }).join('') || '<p class="text-sm text-gray-500">لا توجد طلبات</p>';
+  
+  setTimeout(() => {
+    list.filter(o => o.status==='accepted'||o.status==='picked_up').forEach(o => {
+        drawRouteMap(`client-map-${o.id}`, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng, o.driver_lat, o.driver_lng);
+        const locNote = document.getElementById("client-loc-note-" + o.id);
+        if (locNote) {
+          const onTheWay = (o.status === "accepted" || o.status === "picked_up");
+          if (onTheWay && o.driver_lat && o.driver_lng) { locNote.innerText = "موقع السائق ظاهر على الخريطة وبيتحدث كل شوية."; }
+          else if (onTheWay) { locNote.innerText = "موقع السائق مش متاح دلوقتي، هيظهر على الخريطة أول ما يفتح التطبيق ويسمح بالموقع."; }
+          else { locNote.innerText = ""; }
+        }
+    });
+  }, 100);
+}
+
+async function makeOffer(id) {
+  const price = prompt('أدخل السعر اللي إنت عايزه:');
+  if (!price || isNaN(price)) return;
+  try {
+    await rpc('make_driver_offer', { p_order_id: id, p_offer_price: parseFloat(price) });
+    alert('تم إرسال عرضك للعميل.');
+    renderDriverOrders();
+  } catch(e) { alert('خطأ: ' + e.message); }
+}
+
+// === شاشة السائق ===
+// يفتح تليجرام على جروب السواقين. لينك t.me بيفتح التطبيق لو متسطب،
+// ولو مش متسطب بيفتح صفحة الجروب في المتصفح.
+function openDriverTelegram(){
+  const url = 'https://t.me/+_3kLMB0epN9jYzA0';
+  try {
+    const w = window.open(url, '_blank', 'noopener');
+    if (!w) location.href = url;
+  } catch (e) {
+    location.href = url;
+  }
+}
+
+async function renderDriverOrders(){
+  clearAllMaps(); 
+
+  const{data:myOrders}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(phone)').eq('driver_id',me.id).neq('status','cancelled').order('created_at',{ascending:false});
+  const{data:pend}=await db.from('orders').select('*').eq('status','pending').is('driver_id',null);
+  const shipmentDocs=await fetchShipmentDocuments((myOrders||[]).map(o=>o.id));
+  const allOrders=myOrders||[];
+  
+  if($('driverMyOrders')){
+    $('driverMyOrders').innerHTML=allOrders.map(o=>{
+      const locked = !!o.delivery_locked_at;
+      let actionBtn='';
+      if(o.status==='accepted') actionBtn=`<button onclick="pickupOrder('${o.id}')" class="mt-2 w-full bg-blue-500 text-white py-2 rounded text-sm font-bold shadow mb-2">📦 تأكيد الاستلام</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
+      else if(o.status==='picked_up' && !locked) actionBtn=`<button onclick="deliverOrder('${o.id}')" class="mt-2 w-full bg-green-500 text-white py-2 rounded text-sm font-bold shadow mb-2">✅ تسليم الشحنة</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
+      else if(o.status==='delivered') actionBtn=`<button onclick="showReceipt('${o.id}')" class="mt-2 w-full bg-gray-800 text-white text-xs py-2 rounded">📄 إيصال التسليم</button>`;
+      
+      let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم: ${money(o.toll_fees)}</p>`;
+      
+      let mapBox = '';
+      if(o.status==='accepted'||o.status==='picked_up') {
+          mapBox = `
+          <div class="mt-3 border-t pt-2">
+             <p id="driver-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
+             <div id="driver-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+          </div>`;
+      }
+
+      let waBtn = '';
+      if((o.status==='accepted' || o.status==='picked_up') && o.client && o.client.phone) {
+          const waLink = `https://wa.me/2${o.client.phone}?text=${encodeURIComponent('مرحباً، أنا السائق في تطبيق مسار، أنا في طريقي لاستلام الشحنة الخاصة بك')}`;
+          waBtn = `<a href="${waLink}" target="_blank" class="mt-2 w-full flex justify-center items-center gap-2 bg-green-500 text-white font-bold py-2 rounded-lg shadow hover:bg-green-600"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg> تواصل مع العميل واتساب</a>`;
+      }
+
+      return `<div class="card border-r-4 ${o.status==='delivered'?'border-green-500':'border-blue-500'}">
+        <div class="flex justify-between"><span class="font-bold">${esc(o.cargo_type)}</span><span class="text-xs bg-gray-100 px-2 py-1 rounded">${STATUS[o.status]||esc(o.status)}</span></div>
+        <p class="text-sm mt-2 text-gray-600">📍 من: ${esc(o.pickup_address)}<br>🏁 إلى: ${esc(o.dropoff_address)}</p>
+        ${details} <p class="font-bold mt-2">سعر الشحنة: ${money(o.price)} + (بوابات: ${money(o.toll_fees||0)})</p>
+        ${mapBox}
+        ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],false)}
+        ${waBtn}
+        ${actionBtn}
+        ${locked ? `<div class="mt-2 bg-red-50 border border-red-300 rounded-lg p-3 text-center"><p class="text-sm font-black text-red-600">الكود غلط — اتصل بالإدارة</p><p class="text-xs text-red-600 mt-1">اتقفل كود التسليم بعد ${o.delivery_attempts || 5} محاولات غلط.</p><a href="tel:01008781263" class="mt-2 block bg-red-500 text-white font-bold py-2 rounded-lg">📞 اتصل بالإدارة</a></div>` : ''}
+      </div>`;
+    }).join('') || '<p class="text-sm text-gray-500">لا توجد رحلات</p>';
+    
+    setTimeout(() => {
+        allOrders.filter(o => o.status==='accepted'||o.status==='picked_up').forEach(o => {
+            drawRouteMap(`driver-map-${o.id}`, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng, o.driver_lat, o.driver_lng);
+        });
+    }, 100);
+  }
+
+  if($('driverPendingOrders')){
+    $('driverPendingOrders').innerHTML=(pend||[]).map(o=>{
+      let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`;
+      
+      let offerBtn = '';
+      if (o.negotiation_status === 'offered') {
+         if (o.offered_by_driver_id === me.id) offerBtn = `<p class="text-sm font-bold text-blue-600 text-center mt-2">عرضت سعر ${money(o.driver_offer)}</p>`;
+         else offerBtn = `<p class="text-sm font-bold text-gray-500 text-center mt-2">سائق آخر عرض سعر</p>`;
+      } else {
+         offerBtn = `<button onclick="makeOffer('${o.id}')" class="mt-2 w-full border border-blue-500 text-blue-600 font-bold py-1 rounded text-sm mb-1">💬 تقديم عرض سعر</button>`;
+      }
+
+      return `<div class="card border-r-4 border-yellow-500">
+        <div class="flex justify-between"><span class="font-bold">${esc(o.cargo_type)}</span><span class="text-xs bg-gray-100 px-2 py-1 rounded">انتظار</span></div>
+        <p class="text-sm mt-2 text-gray-600">📍 من: ${esc(o.pickup_address)}<br>🏁 إلى: ${esc(o.dropoff_address)}</p>
+        ${details} <p class="font-bold mt-2 text-green-700">السعر: ${money(o.price)}</p>
+        
+        <button onclick="showPendingRoute('${o.id}', ${o.pickup_lat}, ${o.pickup_lng}, ${o.dropoff_lat}, ${o.dropoff_lng})" class="mt-2 w-full bg-gray-200 text-black font-bold py-1 rounded text-sm mb-1">📍 عرض المسار والمسافة</button>
+        <div id="pending-map-container-${o.id}" class="hidden mt-2">
+            <p id="pending-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
+            <div id="pending-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+        </div>
+        
+        <button onclick="acceptOrder('${o.id}')" class="mt-2 w-full bg-yellow-500 font-bold py-2 rounded text-sm shadow">قبول فوري</button>
+        ${offerBtn}
+      </div>`;
+    }).join('') || '<p class="text-sm text-gray-500">لا توجد طلبات متاحة</p>';
+  }
+}
+
+function showPendingRoute(id, lat1, lng1, lat2, lng2) {
+    const container = $(`pending-map-container-${id}`);
+    container.classList.remove('hidden');
+    drawRouteMap(`pending-map-${id}`, lat1, lng1, lat2, lng2);
+}
+
+async function acceptOrder(id){ try{ const res = await rpc('accept_order',{p_id:id}); if(res){alert('تم القبول!');renderDriverOrders();} else alert('تم قبوله بواسطة سائق آخر.'); }catch(e){alert(e.message);} }
+async function pickupOrder(id){ if(!confirm('استلمت الشحنة؟')) return; try{ await rpc('pickup_order', { p_order_id: id }); alert('تم الاستلام!'); renderDriverOrders(); } catch(e){ alert('خطأ'); } }
+async function driverOrderState(id){ try{ const {data}=await db.from('orders').select('id,status,delivery_locked_at,delivery_attempts').eq('id',id).maybeSingle(); return data; }catch(e){ return null; } }
+async function deliverOrder(id){ const otp = prompt('أدخل كود التسليم:'); if(!otp) return; try{ const ok = await rpc('verify_delivery', { p_order_id: id, p_otp: otp }); if(ok === false){ const st = await driverOrderState(id); await renderDriverOrders(); if(st && st.delivery_locked_at){ alert('الكود غلط — اتصل بالإدارة'); } else { alert('كود خاطئ، جرّب تاني.'); } return; } alert('تم التسليم!'); renderDriverOrders(); refreshMe(); } catch(e){ const msg=(e && e.message) ? e.message : 'كود خاطئ'; renderDriverOrders(); alert(msg); } }
+async function addTollFee(orderId) { const amount = prompt('رسوم البوابات:'); if (amount === null || amount === '' || isNaN(amount)) return; try { await rpc('add_toll_fees', { p_order_id: orderId, p_amount: parseFloat(amount) }); alert('تم الإضافة'); renderDriverOrders(); } catch(e) { alert('خطأ'); } }
+async function showReceipt(orderId){ try{ const otp=await rpc('get_order_otp',{p_order_id:orderId}); alert('كود التسليم: ' + otp); }catch(e){alert('خطأ');} }
+
+// === دوال لوحة الإدارة ===
+function filterAdminOrders(status) {
+  currentAdminFilter = status;
+  loadAdminData();
+}
+
+async function loadAdminData(){
+  if(!me || me.role!=='admin') return;
+  clearAllMaps(); 
+  
+  const{data:os}=await db.from('orders').select('*, client:profiles!orders_client_id_fkey(full_name, phone), driver:profiles!orders_driver_id_fkey(full_name, phone)').order('created_at',{ascending:false});
+  const{data:users}=await db.from('profiles').select('*');
+  
+  const allOrders = os || [];
+  const activeOrders = allOrders.filter(o => o.status === 'accepted' || o.status === 'picked_up');
+  const deliveredOrders = allOrders.filter(o => o.status === 'delivered');
+  const pendingOrders = allOrders.filter(o => o.status === 'pending');
+  
+  let totalRevenue = 0;
+  deliveredOrders.forEach(o => {
+    totalRevenue += Number(o.price) + Number(o.toll_fees || 0);
+  });
+  
+  const appCommission = totalRevenue * APP_COMMISSION_PERCENT;
+
+  if($('adminStats')) {
+    $('adminStats').innerHTML = `
+      <div onclick="filterAdminOrders('all')" class="stat-card bg-white p-3 rounded-xl shadow text-center border-t-4 border-blue-500 ${currentAdminFilter === 'all' ? 'stat-active' : ''}">
+        <p class="text-xs text-gray-500">إجمالي الطلبات</p>
+        <p class="text-xl font-bold text-gray-800">${allOrders.length}</p>
+      </div>
+      <div onclick="filterAdminOrders('delivered')" class="stat-card bg-white p-3 rounded-xl shadow text-center border-t-4 border-green-500 ${currentAdminFilter === 'delivered' ? 'stat-active' : ''}">
+        <p class="text-xs text-gray-500">تم التسليم</p>
+        <p class="text-xl font-bold text-green-600">${deliveredOrders.length}</p>
+      </div>
+      <div onclick="filterAdminOrders('pending')" class="stat-card bg-white p-3 rounded-xl shadow text-center border-t-4 border-yellow-500 ${currentAdminFilter === 'pending' ? 'stat-active' : ''}">
+        <p class="text-xs text-gray-500">في الانتظار</p>
+        <p class="text-xl font-bold text-yellow-600">${pendingOrders.length}</p>
+      </div>
+      <div onclick="filterAdminOrders('active')" class="stat-card bg-white p-3 rounded-xl shadow text-center border-t-4 border-blue-400 ${currentAdminFilter === 'active' ? 'stat-active' : ''}">
+        <p class="text-xs text-gray-500">في الطريق</p>
+        <p class="text-xl font-bold text-blue-500">${activeOrders.length}</p>
+      </div>
+      <div class="bg-white p-3 rounded-xl shadow text-center border-t-4 border-purple-500">
+        <p class="text-xs text-gray-500">إجمالي التداول (للمسلم فقط)</p>
+        <p class="text-xl font-bold text-purple-700">${money(totalRevenue)}</p>
+      </div>
+      <div class="bg-gray-900 p-3 rounded-xl shadow text-center border-t-4 border-yellow-500">
+        <p class="text-xs text-gray-300">نسبة التطبيق (${APP_COMMISSION_PERCENT * 100}%)</p>
+        <p class="text-2xl font-bold text-yellow-500">${money(appCommission)}</p>
+      </div>
+    `;
+  }
+
+  let filteredOrders = allOrders;
+  let filterTitle = "سجل كل الطلبات 📜";
+  if (currentAdminFilter === 'pending') { filteredOrders = pendingOrders; filterTitle = "سجل الطلبات (في الانتظار) 📜"; }
+  else if (currentAdminFilter === 'delivered') { filteredOrders = deliveredOrders; filterTitle = "سجل الطلبات (تم التسليم) 📜"; }
+  else if (currentAdminFilter === 'active') { filteredOrders = activeOrders; filterTitle = "سجل الطلبات (في الطريق) 📜"; }
+  
+  if($('ordersLogTitle')) $('ordersLogTitle').innerText = filterTitle;
+
+  if($('adminAllOrders')) {
+    $('adminAllOrders').innerHTML = filteredOrders.map(o => {
+      let statusColor = o.status === 'delivered' ? 'text-green-600' : o.status === 'pending' ? 'text-yellow-600' : o.status === 'cancelled' ? 'text-red-600' : 'text-blue-600';
+      let bgBorder = o.status === 'delivered' ? 'border-green-500' : o.status === 'pending' ? 'border-yellow-500' : o.status === 'cancelled' ? 'border-red-500' : 'border-blue-500';
+      
+      const clientName = o.client ? o.client.full_name : 'غير معروف';
+      const clientPhone = o.client ? o.client.phone : '';
+      const driverName = o.driver ? o.driver.full_name : 'لم يتم تعيين سائق';
+      const driverPhone = o.driver ? o.driver.phone : '';
+
+      let clientWA = clientPhone ? `<a href="https://wa.me/2${clientPhone}" target="_blank" class="text-green-600 hover:text-green-800"><svg class="w-4 h-4 inline" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg></a>` : '';
+      let driverWA = driverPhone ? `<a href="https://wa.me/2${driverPhone}" target="_blank" class="text-green-600 hover:text-green-800"><svg class="w-4 h-4 inline" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg></a>` : '';
+
+      const locked = !!o.delivery_locked_at;
+      const manualDone = !!o.manual_delivery_at;
+      const canManualDeliver = o.status !== 'delivered' && (o.status === 'picked_up' || locked);
+      const canNewOtp = o.status === 'picked_up' || locked;
+      const adminOrderActions = `
+        ${locked ? `<p class="text-xs text-red-600 font-bold mt-1">🔒 كود التسليم مقفول (${o.delivery_attempts || 5} محاولات غلط)</p>` : ''}
+        ${manualDone ? `<p class="text-xs text-purple-700 font-bold mt-1">✅ اتأكد التسليم يدويًا: ${new Date(o.manual_delivery_at).toLocaleString('ar-EG')}</p>` : ''}
+        ${(canManualDeliver || canNewOtp) ? `<div class="flex gap-2 mt-2">
+          ${canManualDeliver ? `<button onclick="adminManualDeliver('${o.id}')" class="flex-1 bg-green-600 text-white text-xs font-bold py-2 rounded shadow">✅ تأكيد التسليم يدوي</button>` : ''}
+          ${canNewOtp ? `<button onclick="adminNewOtp('${o.id}')" class="flex-1 bg-blue-600 text-white text-xs font-bold py-2 rounded shadow">🔑 كود جديد للعميل</button>` : ''}
+        </div>` : ''}
+      `;
+
+      return `
+        <div class="card mb-2 text-sm border-r-4 ${bgBorder}">
+          <div class="flex justify-between font-bold mb-1">
+            <span class="${statusColor}">${STATUS[o.status] || o.status}</span>
+            <span>${money(Number(o.price) + Number(o.toll_fees || 0))}</span>
+          </div>
+          <p class="text-gray-600 mb-1">📍 من: ${esc(o.pickup_address)} <br>🏁 إلى: ${esc(o.dropoff_address)}</p>
+          ${tripTypeBadge(o)}
+          <div class="bg-gray-100 p-2 rounded text-xs mt-1">
+            <p><strong>العميل:</strong> ${esc(clientName)} ${clientPhone ? '('+esc(clientPhone)+')' : ''} ${clientWA}</p>
+            <p><strong>السائق:</strong> ${esc(driverName)} ${driverPhone ? '('+esc(driverPhone)+')' : '<span class="text-red-500 font-bold">(رقم غير متوفر)</span>'} ${driverWA}</p>
+          </div>
+          ${adminOrderActions}
+          <p class="text-xs text-gray-400 mt-2">التاريخ: ${new Date(o.created_at).toLocaleString('ar-EG')}</p>
+        </div>
+      `;
+    }).join('') || '<p class="text-sm text-gray-500">لا توجد طلبات تطابق الفلتر المحدد</p>';
+  }
+  
+  if($('adminLiveTracking')) {
+    const displayOrders = activeOrders.slice(0, 5); 
+    $('adminLiveTracking').innerHTML = displayOrders.map(o => `
+      <div class="card mb-2">
+        <p class="font-bold text-sm">شحنة ${esc(o.cargo_type)} - ${esc(o.pickup_address)}</p>
+        <p id="admin-info-${o.id}" class="text-sm font-bold text-center mb-1"></p>
+        <div id="admin-map-${o.id}" class="w-full h-[200px] rounded-lg z-0 relative"></div>
+        <p id="admin-loc-${o.id}" class="text-xs text-slate-600 mt-1 text-center"></p>
+      </div>
+    `).join('') || '<p class="text-sm text-gray-500">لا توجد شحنات نشطة حالياً</p>';
+    
+    setTimeout(() => {
+      displayOrders.forEach(o => {
+        drawRouteMap(`admin-map-${o.id}`, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng, o.driver_lat, o.driver_lng);
+        const locEl = document.getElementById("admin-loc-" + o.id);
+        if (locEl) {
+          const dName = (o.driver && o.driver.full_name) ? o.driver.full_name : "غير محدد";
+          const hasLoc = !!(o.driver_lat && o.driver_lng);
+          locEl.innerText = "السائق: " + dName + " • " + (hasLoc ? "الموقع ظاهر على الخريطة" : "الموقع مش متاح");
+        }
+      });
+    }, 100);
+  }
+  
+  if($('adminUsersList')){
+    const allUsers = users || [];
+    const clients = allUsers.filter(u => u.role === 'client');
+    const pendingDrivers = allUsers.filter(u => u.role === 'driver' && !u.approved);
+    const approvedDrivers = allUsers.filter(u => u.role === 'driver' && u.approved);
+
+    let html = '';
+
+    html += `<h4 class="font-bold text-blue-700 mb-2 mt-4 text-sm">العملاء المسجلين (${clients.length})</h4>`;
+    if(clients.length > 0) {
+        html += clients.map(u => `
+          <div class="card flex justify-between items-center mb-2 border-r-4 border-blue-500">
+            <div>
+              <p class="font-bold text-sm">${esc(u.full_name)}</p>
+              <p class="text-xs ${u.phone ? 'text-gray-500' : 'text-red-500 font-bold'}">${u.phone ? esc(u.phone) : 'رقم غير متوفر'}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${u.phone ? `<a href="https://wa.me/2${u.phone}" target="_blank" class="bg-green-500 text-white text-xs px-2 py-1 rounded shadow font-bold">واتساب</a>` : ''}
+              <button onclick="deleteUser('${u.id}', '${esc(u.full_name)}')" class="bg-red-500 text-white text-xs px-2 py-1 rounded">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+    } else {
+        html += '<p class="text-xs text-gray-500 mb-4">لا يوجد عملاء مسجلين</p>';
+    }
+
+    if(pendingDrivers.length > 0) {
+      html += `<h4 class="font-bold text-red-600 mb-2 mt-6 text-sm">⚠️ سواقين في انتظار الموافقة (${pendingDrivers.length})</h4>`;
+      html += pendingDrivers.map(u => `
+        <div class="card flex justify-between items-center mb-2 border-r-4 border-red-500">
+          <div>
+            <p class="font-bold text-sm">${esc(u.full_name)}</p>
+            <p class="text-xs ${u.phone ? 'text-gray-500' : 'text-red-500 font-bold'}">${u.phone ? esc(u.phone) : 'رقم غير متوفر'}</p>
+            <p class="text-xs text-blue-700 font-bold mt-1">🚚 ${esc(u.vehicle_type)} | لوحة: ${esc(u.plate_number)}</p>
+          </div>
+          <div class="flex gap-2 items-center">
+            <button onclick="approveDriver('${u.id}')" class="bg-green-500 text-white text-xs px-2 py-1 rounded shadow font-bold">✅ موافقة</button>
+            <button onclick="deleteUser('${u.id}', '${esc(u.full_name)}')" class="bg-red-500 text-white text-xs px-2 py-1 rounded shadow font-bold">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    html += `<h4 class="font-bold text-gray-700 mb-2 mt-6 text-sm">السائقين المفعلين (${approvedDrivers.length})</h4>`;
+    html += approvedDrivers.map(u => `
+      <div class="card flex justify-between items-center mb-2 opacity-80 border-r-4 border-green-500">
+        <div>
+          <p class="font-bold text-sm">${esc(u.full_name)} <span class="text-xs font-normal text-gray-500">(سائق)</span></p>
+          <p class="text-xs ${u.phone ? 'text-gray-500' : 'text-red-500 font-bold'}">${u.phone ? esc(u.phone) : 'رقم غير متوفر'}</p>
+          <p class="text-xs text-blue-700 font-bold mt-1">🚚 ${esc(u.vehicle_type)} | لوحة: ${esc(u.plate_number)}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-green-500 text-xs font-bold">✔️</span>
+          ${u.phone ? `<a href="https://wa.me/2${u.phone}" target="_blank" class="bg-green-500 text-white text-xs px-2 py-1 rounded shadow font-bold">واتساب</a>` : ''}
+          <button onclick="deleteUser('${u.id}', '${esc(u.full_name)}')" class="bg-red-500 text-white text-xs px-2 py-1 rounded">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+
+    $('adminUsersList').innerHTML = html;
+  }
+}
+
+async function approveDriver(id){ try{ await rpc('approve_driver',{p_id:id}); alert('تم التفعيل'); loadAdminData(); }catch(e){alert(e.message);} }
+
+async function adminManualDeliver(id){
+  if(!confirm('تأكيد التسليم يدويًا للطلب ده؟ هيتم تسجيله كمُسلَّم وتتحسب عمولة التطبيق ٥٪.')) return;
+  try{ await rpc('admin_manual_confirm_delivery',{p_order_id:id}); alert('تم تأكيد التسليم يدويًا'); loadAdminData(); }
+  catch(e){ alert((e && e.message) ? e.message : 'خطأ'); }
+}
+
+async function adminNewOtp(id){
+  if(!confirm('توليد كود تسليم جديد للعميل؟ الكود القديم هيتلغي والقفل هيتفتح.')) return;
+  try{ const code = await rpc('admin_regenerate_otp',{p_order_id:id}); alert('الكود الجديد للعميل: ' + code); loadAdminData(); }
+  catch(e){ alert((e && e.message) ? e.message : 'خطأ'); }
+}
+
+async function deleteUser(id, name) {
+  if(!confirm(`هل أنت متأكد من حذف حساب "${name}" نهائياً؟`)) return;
+  showLoader();
+  try {
+    await rpc('delete_user_account', { p_user_id: id });
+    alert('تم حذف الحساب بنجاح');
+    loadAdminData();
+  } catch (e) {
+    console.error(e);
+    alert('حدث خطأ أثناء الحذف: ' + e.message);
+  } finally {
+    hideLoader();
+  }
+}
+
+let deferredPrompt;
+let bannerTimer=null;
+function showInstallBanner(){
+  const banner=document.getElementById('installBanner');
+  if(!banner || banner.dataset.dismissed==='1') return;
+  banner.classList.remove('hide');
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(dismissInstallBanner,15000);
+}
+function dismissInstallBanner(){
+  const banner=document.getElementById('installBanner');
+  clearTimeout(bannerTimer);
+  if(banner){ banner.classList.add('hide'); banner.dataset.dismissed='1'; }
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; setTimeout(showInstallBanner, 4000); });
+function installApp() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt=null; dismissInstallBanner(); }); } else { alert('من المتصفح: اضغط مشاركة ثم إضافة للشاشة الرئيسية'); } }
+
+setAuthMode('login');
+if (adminEntryAllowed) $('adminToggleWrap').classList.remove('hide');
+db.auth.onAuthStateChange((event) => {
+  if(event === 'PASSWORD_RECOVERY') showRecoveryPanel();
+});
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+if(isPasswordRecovery){
+  showRecoveryPanel();
+} else {
+  db.auth.getSession().then(({data:{session}})=>{
+    if(session) loadApp(session.user);
+    else if(adminEntryAllowed){ showScreen('authScreen'); if(!isAdminLogin) toggleAdminLogin(); }
+    else showScreen('landingScreen');
+  });
+}
+</script>
+</body>
+</html>
