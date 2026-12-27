@@ -1154,9 +1154,10 @@ async function renderDriverOrders(){
   
   if($('driverMyOrders')){
     $('driverMyOrders').innerHTML=allOrders.map(o=>{
+      const locked = !!o.delivery_locked_at;
       let actionBtn='';
       if(o.status==='accepted') actionBtn=`<button onclick="pickupOrder('${o.id}')" class="mt-2 w-full bg-blue-500 text-white py-2 rounded text-sm font-bold shadow mb-2">📦 تأكيد الاستلام</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
-      else if(o.status==='picked_up') actionBtn=`<button onclick="deliverOrder('${o.id}')" class="mt-2 w-full bg-green-500 text-white py-2 rounded text-sm font-bold shadow mb-2">✅ تسليم الشحنة</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
+      else if(o.status==='picked_up' && !locked) actionBtn=`<button onclick="deliverOrder('${o.id}')" class="mt-2 w-full bg-green-500 text-white py-2 rounded text-sm font-bold shadow mb-2">✅ تسليم الشحنة</button><button onclick="addTollFee('${o.id}')" class="w-full bg-gray-700 text-white py-1 rounded text-xs mb-2">➕ إضافة رسوم كارتة</button>`;
       else if(o.status==='delivered') actionBtn=`<button onclick="showReceipt('${o.id}')" class="mt-2 w-full bg-gray-800 text-white text-xs py-2 rounded">📄 إيصال التسليم</button>`;
       
       let details = tripTypeBadge(o); if(o.weight > 0) details += `<p class="text-xs text-gray-500 mt-1">الوزن: ${o.weight} طن</p>`; if(o.cargo_description) details += `<p class="text-xs text-gray-500 mt-1">الوصف: ${esc(o.cargo_description)}</p>`; if(o.toll_fees > 0) details += `<p class="text-xs text-blue-600 font-bold mt-1">رسوم: ${money(o.toll_fees)}</p>`;
@@ -1184,6 +1185,7 @@ async function renderDriverOrders(){
         ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],false)}
         ${waBtn}
         ${actionBtn}
+        ${locked ? `<div class="mt-2 bg-red-50 border border-red-300 rounded-lg p-3 text-center"><p class="text-sm font-black text-red-700">الكود غلط — اتصل بالإدارة</p><p class="text-xs text-red-600 mt-1">اتقفل كود التسليم بعد ${o.delivery_attempts || 5} محاولات غلط.</p><a href="tel:01008781263" class="mt-2 block bg-red-600 text-white font-bold py-2 rounded-lg">📞 اتصل بالإدارة</a></div>` : ''}
       </div>`;
     }).join('') || '<p class="text-sm text-gray-500">لا توجد رحلات</p>';
     
@@ -1232,7 +1234,8 @@ function showPendingRoute(id, lat1, lng1, lat2, lng2) {
 
 async function acceptOrder(id){ try{ const res = await rpc('accept_order',{p_id:id}); if(res){alert('تم القبول!');renderDriverOrders();} else alert('تم قبوله بواسطة سائق آخر.'); }catch(e){alert(e.message);} }
 async function pickupOrder(id){ if(!confirm('استلمت الشحنة؟')) return; try{ await rpc('pickup_order', { p_order_id: id }); alert('تم الاستلام!'); renderDriverOrders(); } catch(e){ alert('خطأ'); } }
-async function deliverOrder(id){ const otp = prompt('أدخل كود التسليم:'); if(!otp) return; try{ const ok = await rpc('verify_delivery', { p_order_id: id, p_otp: otp }); if(ok === false){ alert('كود خاطئ، جرّب تاني.'); return; } alert('تم التسليم!'); renderDriverOrders(); refreshMe(); } catch(e){ alert((e && e.message) ? e.message : 'كود خاطئ'); } }
+async function driverOrderState(id){ try{ const {data}=await db.from('orders').select('id,status,delivery_locked_at,delivery_attempts').eq('id',id).maybeSingle(); return data; }catch(e){ return null; } }
+async function deliverOrder(id){ const otp = prompt('أدخل كود التسليم:'); if(!otp) return; try{ const ok = await rpc('verify_delivery', { p_order_id: id, p_otp: otp }); if(ok === false){ const st = await driverOrderState(id); await renderDriverOrders(); if(st && st.delivery_locked_at){ alert('الكود غلط — اتصل بالإدارة'); } else { alert('كود خاطئ، جرّب تاني.'); } return; } alert('تم التسليم!'); renderDriverOrders(); refreshMe(); } catch(e){ const msg=(e && e.message) ? e.message : 'كود خاطئ'; renderDriverOrders(); alert(msg); } }
 async function addTollFee(orderId) { const amount = prompt('رسوم البوابات:'); if (amount === null || amount === '' || isNaN(amount)) return; try { await rpc('add_toll_fees', { p_order_id: orderId, p_amount: parseFloat(amount) }); alert('تم الإضافة'); renderDriverOrders(); } catch(e) { alert('خطأ'); } }
 async function showReceipt(orderId){ try{ const otp=await rpc('get_order_otp',{p_order_id:orderId}); alert('كود التسليم: ' + otp); }catch(e){alert('خطأ');} }
 
@@ -1311,6 +1314,18 @@ async function loadAdminData(){
       let clientWA = clientPhone ? `<a href="https://wa.me/2${clientPhone}" target="_blank" class="text-green-600 hover:text-green-800"><svg class="w-4 h-4 inline" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg></a>` : '';
       let driverWA = driverPhone ? `<a href="https://wa.me/2${driverPhone}" target="_blank" class="text-green-600 hover:text-green-800"><svg class="w-4 h-4 inline" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.432 2.504 1.16 3.472l-.76 2.78 2.848-.75c.932.513 2.012.811 3.164.811 3.183 0 5.769-2.586 5.769-5.766 0-3.18-2.586-5.766-5.768-5.766zm3.656 8.196c-.149.419-.868.794-1.208.834-.34.04-.756.164-2.424-.544-2.012-.854-3.264-2.902-3.362-3.036-.098-.134-.792-1.055-.792-2.012 0-.958.499-1.428.678-1.624.179-.196.39-.245.52-.245.13 0 .261.004.373.008.116.004.272-.044.424.323.158.382.542 1.322.589 1.418.047.096.078.208.011.34-.067.132-.143.261-.276.41-.133.149-.275.313-.39.45-.115.137-.244.29-.11.535.134.245.597.986 1.28 1.596.877.786 1.612 1.032 1.868 1.164.256.132.404.11.553-.066.149-.176.636-.742.805-1.003.169-.261.338-.217.553-.134.215.083 1.366.644 1.6.761.234.117.39.176.448.276.057.099.057.572-.092.991z"/></svg></a>` : '';
 
+      const locked = !!o.delivery_locked_at;
+      const manualDone = !!o.manual_delivery_at;
+      const canManualDeliver = o.status !== 'delivered' && (o.status === 'picked_up' || locked);
+      const adminOrderActions = `
+        ${locked ? `<p class="text-xs text-red-600 font-bold mt-1">🔒 كود التسليم مقفول (${o.delivery_attempts || 5} محاولات غلط)</p>` : ''}
+        ${manualDone ? `<p class="text-xs text-purple-700 font-bold mt-1">✅ اتأكد التسليم يدويًا: ${new Date(o.manual_delivery_at).toLocaleString('ar-EG')}</p>` : ''}
+        ${(canManualDeliver || o.status !== 'delivered') ? `<div class="flex gap-2 mt-2">
+          ${canManualDeliver ? `<button onclick="adminManualDeliver('${o.id}')" class="flex-1 bg-green-600 text-white text-xs font-bold py-2 rounded shadow">✅ تأكيد التسليم يدوي</button>` : ''}
+          ${o.status !== 'delivered' ? `<button onclick="adminNewOtp('${o.id}')" class="flex-1 bg-blue-600 text-white text-xs font-bold py-2 rounded shadow">🔑 كود جديد للعميل</button>` : ''}
+        </div>` : ''}
+      `;
+
       return `
         <div class="card mb-2 text-sm border-r-4 ${bgBorder}">
           <div class="flex justify-between font-bold mb-1">
@@ -1323,6 +1338,7 @@ async function loadAdminData(){
             <p><strong>العميل:</strong> ${esc(clientName)} ${clientPhone ? '('+esc(clientPhone)+')' : ''} ${clientWA}</p>
             <p><strong>السائق:</strong> ${esc(driverName)} ${driverPhone ? '('+esc(driverPhone)+')' : '<span class="text-red-500 font-bold">(رقم غير متوفر)</span>'} ${driverWA}</p>
           </div>
+          ${adminOrderActions}
           <p class="text-xs text-gray-400 mt-2">التاريخ: ${new Date(o.created_at).toLocaleString('ar-EG')}</p>
         </div>
       `;
@@ -1417,6 +1433,18 @@ async function loadAdminData(){
 }
 
 async function approveDriver(id){ try{ await rpc('approve_driver',{p_id:id}); alert('تم التفعيل'); loadAdminData(); }catch(e){alert(e.message);} }
+
+async function adminManualDeliver(id){
+  if(!confirm('تأكيد التسليم يدويًا للطلب ده؟ هيتم تسجيله كمُسلَّم وتتحسب عمولة التطبيق ٥٪.')) return;
+  try{ await rpc('admin_manual_confirm_delivery',{p_order_id:id}); alert('تم تأكيد التسليم يدويًا'); loadAdminData(); }
+  catch(e){ alert((e && e.message) ? e.message : 'خطأ'); }
+}
+
+async function adminNewOtp(id){
+  if(!confirm('توليد كود تسليم جديد للعميل؟ الكود القديم هيتلغي والقفل هيتفتح.')) return;
+  try{ const code = await rpc('admin_regenerate_otp',{p_order_id:id}); alert('الكود الجديد للعميل: ' + code); loadAdminData(); }
+  catch(e){ alert((e && e.message) ? e.message : 'خطأ'); }
+}
 
 async function deleteUser(id, name) {
   if(!confirm(`هل أنت متأكد من حذف حساب "${name}" نهائياً؟`)) return;
