@@ -1185,7 +1185,7 @@ async function renderDriverOrders(){
         ${shipmentPapersBox(o.id,shipmentDocs[o.id]||[],false)}
         ${waBtn}
         ${actionBtn}
-        ${locked ? `<div class="mt-2 bg-red-50 border border-red-300 rounded-lg p-3 text-center"><p class="text-sm font-black text-red-700">الكود غلط — اتصل بالإدارة</p><p class="text-xs text-red-600 mt-1">اتقفل كود التسليم بعد ${o.delivery_attempts || 5} محاولات غلط.</p><a href="tel:01008781263" class="mt-2 block bg-red-600 text-white font-bold py-2 rounded-lg">📞 اتصل بالإدارة</a></div>` : ''}
+        ${locked ? `<div class="mt-2 bg-red-50 border border-red-300 rounded-lg p-3 text-center"><p class="text-sm font-black text-red-600">الكود غلط — اتصل بالإدارة</p><p class="text-xs text-red-600 mt-1">اتقفل كود التسليم بعد ${o.delivery_attempts || 5} محاولات غلط.</p><a href="tel:01008781263" class="mt-2 block bg-red-500 text-white font-bold py-2 rounded-lg">📞 اتصل بالإدارة</a></div>` : ''}
       </div>`;
     }).join('') || '<p class="text-sm text-gray-500">لا توجد رحلات</p>';
     
